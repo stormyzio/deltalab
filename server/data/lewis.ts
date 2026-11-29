@@ -1131,9 +1131,9 @@ export function resolveSpeciesLewis(
     return makeMonoatomicLewis(entries[0][0], sp.charge ?? 0)
   }
 
-  // Ionic compounds: explicit ion list or `aqueous.dissociatesInto`
+  // Ionic compounds: explicit ion list (inline on seed or legacy map) or `aqueous.dissociatesInto`
   if (sp.kind === 'ionic_compound') {
-    const explicit = EXPLICIT_IONIC_UNITS[sp.id]
+    const explicit = sp.ionicUnits ?? EXPLICIT_IONIC_UNITS[sp.id]
     if (explicit) {
       const units: LewisStructure[] = []
       for (const item of explicit) {

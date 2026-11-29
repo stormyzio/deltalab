@@ -42,6 +42,12 @@ import {
 } from '@/lib/phase-changes'
 import { getSolidTotalMassG } from '@/lib/solid-alloys'
 import {
+  type DistillationSessionState,
+  buildInitialDistillationSession,
+  computeDistillationStep,
+  findDistillationPairs,
+} from '@/lib/distillation-engine'
+import {
   estimateTitrationPointMetrics,
   findTitrationPairs,
 } from '@/lib/titration-engine'
@@ -122,6 +128,8 @@ export function useLabSimulation({
 }: UseLabSimulationParams) {
   const [titrationSession, setTitrationSession] =
     useState<TitrationSessionState | null>(null)
+  const [distillationSession, setDistillationSession] =
+    useState<DistillationSessionState | null>(null)
   const [savedWorkbenches, setSavedWorkbenches] = useState<SavedWorkbenchRecord[]>(
     () => loadSavedWorkbenches(),
   )
@@ -132,7 +140,15 @@ export function useLabSimulation({
     titrationSessionRef.current = titrationSession
   }, [titrationSession])
 
+  const distillationSessionRef = useRef<DistillationSessionState | null>(
+    distillationSession,
+  )
+  useEffect(() => {
+    distillationSessionRef.current = distillationSession
+  }, [distillationSession])
+
   const dispensingRef = useRef(false)
+  const distillingRef = useRef(false)
   const lastEvalTempRef = useRef<Map<string, number>>(new Map())
   const boilingInFlightRef = useRef<Set<string>>(new Set())
 
@@ -1347,6 +1363,7 @@ export function useLabSimulation({
         )
         return
       }
+      setDistillationSession(null)
       setTitrationSession(buildInitialTitrationSession(burette, analyte))
     },
     [nodesRef, showNotice],
@@ -1542,6 +1559,535 @@ export function useLabSimulation({
     }
   }, [nodesRef, setNodes, showNotice])
 
+  // --- Decanting / Liquid-liquid extraction ---
+  const handleDecantPhase = useCallback(
+    async (flaskId: string, which: 'lower' | 'upper', targetFlaskId?: string) => {
+      const source = nodesRef.current.find(
+        (n): n is CanvasFlaskNode => n.kind === 'flask' && n.id === flaskId,
+      )
+      if (!source || !source.solution.hasWater || !source.solution.immisciblePhase) {
+        showNotice('warning', 'Deux phases liquides non miscibles sont requises pour décanter.')
+        return
+      }
+
+      const immPhase = source.solution.immisciblePhase
+      const immiscibleIds = new Set(immPhase.speciesIds)
+      const extractedById = new Map(
+        (immPhase.extractedSolutes ?? []).map((e) => [e.speciesId, e]),
+      )
+
+      const aqSolutes: Record<string, number> = {}
+      const orgSolutes: Record<string, number> = {}
+      for (const [spId, mol] of Object.entries(source.solution.solutesMol)) {
+        if (mol <= 1e-9) continue
+        if (immiscibleIds.has(spId)) {
+          orgSolutes[spId] = mol
+        } else {
+          const ext = extractedById.get(spId)
+          if (ext) {
+            const orgMol = mol * ext.partitionFraction
+            const aqMol = mol - orgMol
+            if (orgMol > 1e-8) orgSolutes[spId] = Math.round(orgMol * 1e6) / 1e6
+            if (aqMol > 1e-8) aqSolutes[spId] = Math.round(aqMol * 1e6) / 1e6
+          } else {
+            aqSolutes[spId] = mol
+          }
+        }
+      }
+
+      const aqPhase = {
+        waterVolumeMl: source.solution.waterVolumeMl,
+        solutesMol: aqSolutes,
+        volumeMl: source.solution.waterVolumeMl,
+        label: 'Phase aqueuse',
+      }
+      const orgPhase = {
+        waterVolumeMl: 0,
+        solutesMol: orgSolutes,
+        volumeMl: immPhase.volumeMl,
+        label:
+          immPhase.extractedSolutes && immPhase.extractedSolutes.length > 0
+            ? `${immPhase.labelFr} (${immPhase.extractedSolutes.map((e) => e.displayFormula).join(' + ')})`
+            : `Phase organique (${immPhase.formula})`,
+      }
+
+      const lowerIsOrg = immPhase.position === 'bottom'
+      const drainOrg =
+        (which === 'lower' && lowerIsOrg) || (which === 'upper' && !lowerIsOrg)
+      const drained = drainOrg ? orgPhase : aqPhase
+      const kept = drainOrg ? aqPhase : orgPhase
+
+      const target = targetFlaskId
+        ? nodesRef.current.find(
+            (n): n is CanvasFlaskNode =>
+              n.kind === 'flask' && n.id === targetFlaskId && n.id !== source.id,
+          )
+        : undefined
+
+      if (target) {
+        const freeMl = Math.max(0, target.vessel.capacityMl - target.solution.totalVolumeMl)
+        if (drained.volumeMl > freeMl + 0.5) {
+          showNotice(
+            'warning',
+            `${target.vessel.nameFr} trop petit (${Math.round(freeMl)} mL libres).`,
+          )
+          return
+        }
+        const mergedSolutes: Record<string, number> = { ...target.solution.solutesMol }
+        for (const [k, v] of Object.entries(drained.solutesMol)) {
+          mergedSolutes[k] = (mergedSolutes[k] ?? 0) + v
+        }
+        try {
+          const [keptRes, recvRes] = await Promise.all([
+            api.evaluateFlaskAddition({
+              vesselId: source.vessel.id,
+              vesselCapacityMl: source.vessel.capacityMl,
+              temperatureC: source.temperatureC ?? 20,
+              currentWaterVolumeMl: 0,
+              currentSolutesMol: {},
+              setWaterVolumeMl: kept.waterVolumeMl,
+              setSolutesMol: kept.solutesMol,
+            }),
+            api.evaluateFlaskAddition({
+              vesselId: target.vessel.id,
+              vesselCapacityMl: target.vessel.capacityMl,
+              temperatureC: target.temperatureC ?? 20,
+              currentWaterVolumeMl: 0,
+              currentSolutesMol: {},
+              setWaterVolumeMl: target.solution.waterVolumeMl + drained.waterVolumeMl,
+              setSolutesMol: mergedSolutes,
+            }),
+          ])
+          if (!keptRes.ok || !recvRes.ok) {
+            showNotice('warning', 'Impossible de séparer les phases.')
+            return
+          }
+          setNodes((prev) =>
+            prev.map((n) => {
+              if (n.id === source.id && n.kind === 'flask') {
+                return {
+                  ...n,
+                  solution: keptRes.solution,
+                  reactionExtentMol: 0,
+                  selectedReactionId: undefined,
+                }
+              }
+              if (n.id === target.id && n.kind === 'flask') {
+                return {
+                  ...n,
+                  solution: recvRes.solution,
+                  customLabel: n.customLabel || drained.label,
+                  reactionExtentMol: 0,
+                  selectedReactionId: undefined,
+                }
+              }
+              return n
+            }),
+          )
+          triggerFlaskPulse(target.id)
+          showNotice(
+            'success',
+            `${which === 'lower' ? 'Phase inférieure' : 'Phase supérieure'} soutirée dans ${target.customLabel || target.vessel.nameFr}.`,
+          )
+        } catch {
+          showNotice('warning', 'Erreur réseau lors du soutirage.')
+        }
+        return
+      }
+
+      const baseBeaker =
+        vessels.find((v) => v.vesselType === 'beaker') ??
+        vessels.find((v) => v.vesselType === 'erlenmeyer') ??
+        vessels[0]
+      if (!baseBeaker) return
+      const chosenCap =
+        baseBeaker.availableCapacitiesMl.find((c) => c >= drained.volumeMl * 1.15) ??
+        baseBeaker.availableCapacitiesMl[baseBeaker.availableCapacitiesMl.length - 1] ??
+        Math.max(250, Math.ceil(drained.volumeMl / 50) * 50)
+      const receiverVessel: VesselRecord = { ...baseBeaker, capacityMl: chosenCap }
+
+      try {
+        const [keptRes, recvRes] = await Promise.all([
+          api.evaluateFlaskAddition({
+            vesselId: source.vessel.id,
+            vesselCapacityMl: source.vessel.capacityMl,
+            temperatureC: source.temperatureC ?? 20,
+            currentWaterVolumeMl: 0,
+            currentSolutesMol: {},
+            setWaterVolumeMl: kept.waterVolumeMl,
+            setSolutesMol: kept.solutesMol,
+          }),
+          api.evaluateFlaskAddition({
+            vesselId: receiverVessel.id,
+            vesselCapacityMl: receiverVessel.capacityMl,
+            temperatureC: 20,
+            currentWaterVolumeMl: 0,
+            currentSolutesMol: {},
+            setWaterVolumeMl: drained.waterVolumeMl,
+            setSolutesMol: drained.solutesMol,
+          }),
+        ])
+        if (!keptRes.ok || !recvRes.ok) {
+          showNotice('warning', 'Impossible de séparer les phases.')
+          return
+        }
+        const newReceiver: CanvasFlaskNode = {
+          id: createNodeId('flask'),
+          kind: 'flask',
+          x: Math.round(source.x + (which === 'lower' ? -130 : 165)),
+          y: Math.round(source.y + 135),
+          vessel: receiverVessel,
+          solution: recvRes.solution,
+          temperatureC: 20,
+          stoppered: false,
+          pourStepMl: receiverVessel.defaultPourStepMl,
+          customLabel: drained.label,
+        }
+        setNodes((prev) => [
+          ...prev.map((n) =>
+            n.id === source.id && n.kind === 'flask'
+              ? {
+                  ...n,
+                  solution: keptRes.solution,
+                  reactionExtentMol: 0,
+                  selectedReactionId: undefined,
+                }
+              : n,
+          ),
+          newReceiver,
+        ])
+        triggerFresh(newReceiver.id)
+        showNotice(
+          'success',
+          `${which === 'lower' ? 'Phase inférieure' : 'Phase supérieure'} soutirée → ${drained.label}.`,
+        )
+      } catch {
+        showNotice('warning', 'Erreur réseau lors du soutirage.')
+      }
+    },
+    [nodesRef, setNodes, showNotice, triggerFlaskPulse, triggerFresh, vessels],
+  )
+
+  // --- Distillation console & continuous engine ---
+  const handleOpenDistillation = useCallback(
+    async (
+      preferredSourceId?: string,
+      preferredReceiverId?: string,
+      mode: 'simple' | 'fractional' = 'fractional',
+    ) => {
+      const flasks = nodesRef.current.filter(
+        (n): n is CanvasFlaskNode => n.kind === 'flask',
+      )
+      const { sources, receivers } = findDistillationPairs(flasks, speciesMap)
+      const source =
+        (preferredSourceId
+          ? flasks.find((f) => f.id === preferredSourceId)
+          : null) ?? sources[0]
+      if (!source) {
+        showNotice(
+          'warning',
+          'Ajoutez un mélange liquide (ex. eau + éthanol ou acétone) dans un ballon pour distiller.',
+        )
+        return
+      }
+
+      let receiver =
+        (preferredReceiverId
+          ? receivers.find((r) => r.id === preferredReceiverId && r.id !== source.id)
+          : null) ?? receivers.find((r) => r.id !== source.id) ?? null
+
+      if (!receiver) {
+        const erlen =
+          vessels.find((v) => v.vesselType === 'erlenmeyer') ??
+          vessels.find((v) => v.vesselType === 'beaker') ??
+          vessels[0]
+        if (!erlen) return
+        const recvVessel: VesselRecord = { ...erlen, capacityMl: 100 }
+        receiver = {
+          id: createNodeId('flask'),
+          kind: 'flask',
+          x: Math.round(source.x + 250),
+          y: Math.round(source.y + 35),
+          vessel: recvVessel,
+          solution: createEmptySolution(),
+          temperatureC: 20,
+          stoppered: false,
+          pourStepMl: recvVessel.defaultPourStepMl,
+          customLabel: 'Distillat · Fraction 1',
+        }
+        setNodes((prev) => [...prev, receiver!])
+        triggerFresh(receiver.id)
+      }
+
+      setTitrationSession(null)
+      setDistillationSession(
+        buildInitialDistillationSession(source, receiver, speciesMap, mode),
+      )
+    },
+    [nodesRef, setNodes, showNotice, speciesMap, triggerFresh, vessels],
+  )
+
+  const handleStepDistillationMl = useCallback(
+    async (requestedMl: number) => {
+      const sess = distillationSessionRef.current
+      if (!sess || distillingRef.current) return
+      const flasks = nodesRef.current.filter(
+        (n): n is CanvasFlaskNode => n.kind === 'flask',
+      )
+      const source = flasks.find((f) => f.id === sess.sourceId)
+      const receiver = flasks.find((f) => f.id === sess.receiverId)
+      if (!source || !receiver) {
+        setDistillationSession((prev) => (prev ? { ...prev, running: false } : null))
+        return
+      }
+
+      const step = computeDistillationStep(
+        source,
+        receiver,
+        speciesMap,
+        requestedMl,
+        sess.mode,
+      )
+      if (!step) {
+        setDistillationSession((prev) => (prev ? { ...prev, running: false } : null))
+        showNotice(
+          'neutral',
+          receiver.solution.totalVolumeMl >= receiver.vessel.capacityMl - 0.5
+            ? 'Récipient plein : cliquez sur « + Fraction » pour recueillir dans un nouvel erlenmeyer.'
+            : 'Distillation terminée.',
+        )
+        return
+      }
+
+      const nextReceiverWaterMl =
+        Math.round((receiver.solution.waterVolumeMl + step.addReceiverWaterMl) * 100) /
+        100
+      const nextReceiverSolutesMol: Record<string, number> = {
+        ...receiver.solution.solutesMol,
+      }
+      for (const [k, v] of Object.entries(step.addReceiverSolutesMol)) {
+        nextReceiverSolutesMol[k] =
+          Math.round(((nextReceiverSolutesMol[k] ?? 0) + v) * 1e6) / 1e6
+      }
+
+      distillingRef.current = true
+      try {
+        const [srcRes, recvRes] = await Promise.all([
+          api.evaluateFlaskAddition({
+            vesselId: source.vessel.id,
+            vesselCapacityMl: source.vessel.capacityMl,
+            temperatureC: step.potTempC,
+            currentWaterVolumeMl: 0,
+            currentSolutesMol: {},
+            setWaterVolumeMl: step.nextSourceWaterMl,
+            setSolutesMol: step.nextSourceSolutesMol,
+          }),
+          api.evaluateFlaskAddition({
+            vesselId: receiver.vessel.id,
+            vesselCapacityMl: receiver.vessel.capacityMl,
+            temperatureC: 20,
+            currentWaterVolumeMl: 0,
+            currentSolutesMol: {},
+            setWaterVolumeMl: nextReceiverWaterMl,
+            setSolutesMol: nextReceiverSolutesMol,
+          }),
+        ])
+        if (!srcRes.ok || !recvRes.ok) {
+          setDistillationSession((prev) => (prev ? { ...prev, running: false } : null))
+          return
+        }
+
+        setNodes((prev) =>
+          prev.map((n) => {
+            if (n.id === source.id && n.kind === 'flask') {
+              return {
+                ...n,
+                temperatureC: step.potTempC,
+                solution: srcRes.solution,
+                reactionExtentMol: 0,
+                selectedReactionId: undefined,
+              }
+            }
+            if (n.id === receiver.id && n.kind === 'flask') {
+              return {
+                ...n,
+                solution: recvRes.solution,
+                reactionExtentMol: 0,
+                selectedReactionId: undefined,
+              }
+            }
+            return n
+          }),
+        )
+
+        setDistillationSession((prev) => {
+          if (!prev) return null
+          const nextVol = Math.round((prev.totalDistilledMl + step.distilledMl) * 100) / 100
+          const receiverFull = recvRes.solution.totalVolumeMl >= receiver.vessel.capacityMl - 0.25
+          const potLow = srcRes.solution.totalVolumeMl < 1.0
+          return {
+            ...prev,
+            totalDistilledMl: nextVol,
+            running: receiverFull || potLow ? false : prev.running,
+            points: [
+              ...prev.points,
+              {
+                distillateVolumeMl: nextVol,
+                headTempC: step.headTempC,
+                potTempC: step.potTempC,
+                dominantSpeciesId: step.dominantSpeciesId,
+                dominantFormula: step.dominantFormula,
+                dominantShare: step.dominantShare,
+              },
+            ],
+          }
+        })
+      } finally {
+        distillingRef.current = false
+      }
+    },
+    [nodesRef, setNodes, showNotice, speciesMap],
+  )
+
+  useEffect(() => {
+    if (!active || !distillationSession?.running) return
+    const stepMl = 0.6 * distillationSession.speedMultiplier
+    const timer = window.setInterval(() => {
+      void handleStepDistillationMl(stepMl)
+    }, 380)
+    return () => window.clearInterval(timer)
+  }, [
+    active,
+    distillationSession?.running,
+    distillationSession?.speedMultiplier,
+    handleStepDistillationMl,
+  ])
+
+  const handleToggleDistillationRunning = useCallback(() => {
+    setDistillationSession((prev) => (prev ? { ...prev, running: !prev.running } : null))
+  }, [])
+
+  const handleCycleDistillationSpeed = useCallback(() => {
+    setDistillationSession((prev) => {
+      if (!prev) return null
+      const next: 1 | 2 | 4 =
+        prev.speedMultiplier === 1 ? 2 : prev.speedMultiplier === 2 ? 4 : 1
+      return { ...prev, speedMultiplier: next }
+    })
+  }, [])
+
+  const handleSetDistillationMode = useCallback((mode: 'simple' | 'fractional') => {
+    setDistillationSession((prev) => (prev ? { ...prev, mode } : null))
+  }, [])
+
+  const handleSwapDistillationReceiver = useCallback(() => {
+    const sess = distillationSessionRef.current
+    if (!sess) return
+    const currentRecv = nodesRef.current.find(
+      (n): n is CanvasFlaskNode => n.kind === 'flask' && n.id === sess.receiverId,
+    )
+    const erlen =
+      vessels.find((v) => v.vesselType === 'erlenmeyer') ??
+      vessels.find((v) => v.vesselType === 'beaker') ??
+      vessels[0]
+    if (!erlen) return
+
+    const nextIdx = sess.fractionIndex + 1
+    const recvVessel: VesselRecord = { ...erlen, capacityMl: 100 }
+    const nextRecv: CanvasFlaskNode = {
+      id: createNodeId('flask'),
+      kind: 'flask',
+      x: Math.round((currentRecv?.x ?? 120) + 155),
+      y: Math.round(currentRecv?.y ?? 20),
+      vessel: recvVessel,
+      solution: createEmptySolution(),
+      temperatureC: 20,
+      stoppered: false,
+      pourStepMl: recvVessel.defaultPourStepMl,
+      customLabel: `Distillat · Fraction ${nextIdx}`,
+    }
+
+    setNodes((prev) => [...prev, nextRecv])
+    triggerFresh(nextRecv.id)
+    setDistillationSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            receiverId: nextRecv.id,
+            fractionIndex: nextIdx,
+            fractionSplitsMl: [...prev.fractionSplitsMl, prev.totalDistilledMl],
+          }
+        : null,
+    )
+    showNotice('success', `Récipient changé → Fraction ${nextIdx}.`)
+  }, [nodesRef, setNodes, showNotice, triggerFresh, vessels])
+
+  const handleResetDistillationSession = useCallback(async () => {
+    const sess = distillationSessionRef.current
+    if (!sess) return
+    const flasks = nodesRef.current.filter(
+      (n): n is CanvasFlaskNode => n.kind === 'flask',
+    )
+    const source = flasks.find((f) => f.id === sess.sourceId)
+    const receiver = flasks.find((f) => f.id === sess.receiverId)
+    if (!source || !receiver) return
+
+    setDistillationSession((prev) => (prev ? { ...prev, running: false } : null))
+    try {
+      const [srcRes, recvRes] = await Promise.all([
+        api.evaluateFlaskAddition({
+          vesselId: source.vessel.id,
+          vesselCapacityMl: source.vessel.capacityMl,
+          temperatureC: 20,
+          currentWaterVolumeMl: 0,
+          currentSolutesMol: {},
+          setWaterVolumeMl: sess.initialSourceWaterMl,
+          setSolutesMol: sess.initialSourceSolutesMol,
+        }),
+        api.evaluateFlaskAddition({
+          vesselId: receiver.vessel.id,
+          vesselCapacityMl: receiver.vessel.capacityMl,
+          temperatureC: 20,
+          currentWaterVolumeMl: 0,
+          currentSolutesMol: {},
+          setWaterVolumeMl: sess.initialReceiverWaterMl,
+          setSolutesMol: sess.initialReceiverSolutesMol,
+        }),
+      ])
+      if (!srcRes.ok || !recvRes.ok) return
+      const restoredSource: CanvasFlaskNode = {
+        ...source,
+        temperatureC: 20,
+        solution: srcRes.solution,
+        reactionExtentMol: 0,
+        selectedReactionId: undefined,
+      }
+      const restoredReceiver: CanvasFlaskNode = {
+        ...receiver,
+        solution: recvRes.solution,
+        reactionExtentMol: 0,
+        selectedReactionId: undefined,
+      }
+      setNodes((prev) =>
+        prev.map((n) => {
+          if (n.id === source.id) return restoredSource
+          if (n.id === receiver.id) return restoredReceiver
+          return n
+        }),
+      )
+      setDistillationSession(
+        buildInitialDistillationSession(
+          restoredSource,
+          restoredReceiver,
+          speciesMap,
+          sess.mode,
+        ),
+      )
+    } catch {
+      showNotice('warning', 'Impossible de réinitialiser la distillation.')
+    }
+  }, [nodesRef, setNodes, showNotice, speciesMap])
+
   // --- TP Presets & Saved Workbenches ---
   const handleLoadPreset = useCallback(
     async (preset: LabPresetDefinition) => {
@@ -1603,10 +2149,26 @@ export function useLabSimulation({
           const b = createdByKey.get(preset.autoTitration.buretteKey)
           const a = createdByKey.get(preset.autoTitration.analyteKey)
           if (b && a) {
+            setDistillationSession(null)
             setTitrationSession(buildInitialTitrationSession(b, a))
+          }
+        } else if (preset.autoDistillation) {
+          const src = createdByKey.get(preset.autoDistillation.sourceKey)
+          const recv = createdByKey.get(preset.autoDistillation.receiverKey)
+          setTitrationSession(null)
+          if (src && recv) {
+            setDistillationSession(
+              buildInitialDistillationSession(
+                src,
+                recv,
+                speciesMap,
+                preset.autoDistillation.mode ?? 'fractional',
+              ),
+            )
           }
         } else {
           setTitrationSession(null)
+          setDistillationSession(null)
         }
         setActiveWorkbenchId(null)
         showNotice('success', `TP chargé : ${preset.titleFr}`)
@@ -1614,7 +2176,7 @@ export function useLabSimulation({
         showNotice('warning', 'Erreur lors du chargement du TP.')
       }
     },
-    [onResetView, setNodes, setSelectedIds, showNotice, vessels],
+    [onResetView, setNodes, setSelectedIds, showNotice, speciesMap, vessels],
   )
 
   const handleSaveCurrentWorkbench = useCallback(
@@ -1722,6 +2284,7 @@ export function useLabSimulation({
 
   const handleNewWorkbench = useCallback(() => {
     setTitrationSession(null)
+    setDistillationSession(null)
     setNodes([])
     setSelectedIds(new Set())
     setActiveWorkbenchId(null)
@@ -1732,6 +2295,7 @@ export function useLabSimulation({
   const handleLoadSavedWorkbench = useCallback(
     (record: SavedWorkbenchRecord) => {
       setTitrationSession(null)
+      setDistillationSession(null)
       setNodes(JSON.parse(JSON.stringify(record.nodes)) as CanvasNode[])
       if (record.discoveredSpeciesIds.length > 0) {
         setDiscoveredSpeciesIds(record.discoveredSpeciesIds)
@@ -1844,6 +2408,7 @@ export function useLabSimulation({
       }
 
       setTitrationSession(null)
+      setDistillationSession(null)
       setNodes(freshNodes)
       if (importedDiscovered.length > 0) {
         setDiscoveredSpeciesIds((prev) => {
@@ -1872,6 +2437,8 @@ export function useLabSimulation({
   return {
     titrationSession,
     setTitrationSession,
+    distillationSession,
+    setDistillationSession,
     savedWorkbenches,
     activeWorkbenchId,
     handleSetFlaskIndicator,
@@ -1895,11 +2462,19 @@ export function useLabSimulation({
     handleTransferChamberSampleToChamber,
     handleTransferFlaskLiquidToChamber,
     handleClearChamberSample,
+    handleDecantPhase,
     handleOpenTitration,
     handleDispenseTitrationMl,
     handleToggleTitrationRunning,
     handleCycleTitrationSpeed,
     handleResetTitrationSession,
+    handleOpenDistillation,
+    handleStepDistillationMl,
+    handleToggleDistillationRunning,
+    handleCycleDistillationSpeed,
+    handleSetDistillationMode,
+    handleSwapDistillationReceiver,
+    handleResetDistillationSession,
     handleLoadPreset,
     handleSaveCurrentWorkbench,
     handleUpdateSavedWorkbench,

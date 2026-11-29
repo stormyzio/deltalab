@@ -17,6 +17,7 @@ export function PeriodicElementInspector({
   onSpawn,
   onSpawnSolid,
   onJumpToSpecies,
+  onOpenInRadioactivity,
 }: {
   element: ElementRecord
   catalog: FullCatalogResponse
@@ -24,6 +25,7 @@ export function PeriodicElementInspector({
   onSpawn: () => void
   onSpawnSolid?: () => void
   onJumpToSpecies: (id: string) => void
+  onOpenInRadioactivity?: (atomicNumber: number, isotopeId?: string) => void
 }) {
   const cat = CATEGORY_META[element.category]
   const massNumber = getElementMassNumber(element.atomicNumber, element.atomicMass)
@@ -85,6 +87,7 @@ export function PeriodicElementInspector({
         catalog={catalog}
         temperatureC={temperatureC}
         onJumpToSpecies={onJumpToSpecies}
+        onOpenInRadioactivity={onOpenInRadioactivity}
         solidAction={
           onSpawnSolid
             ? { label: 'Bloc sur paillasse', onClick: onSpawnSolid }

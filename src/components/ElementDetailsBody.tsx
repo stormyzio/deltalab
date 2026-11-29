@@ -127,6 +127,7 @@ export function ElementDetailsBody({
   catalog,
   temperatureC = 20,
   onJumpToSpecies,
+  onOpenInRadioactivity,
   solidAction,
   showRelatedSpecies = true,
   maxSpecies = 28,
@@ -135,6 +136,7 @@ export function ElementDetailsBody({
   catalog: FullCatalogResponse | null
   temperatureC?: number
   onJumpToSpecies?: (speciesId: string) => void
+  onOpenInRadioactivity?: (atomicNumber: number, isotopeId?: string) => void
   solidAction?: { label: string; onClick: () => void }
   showRelatedSpecies?: boolean
   maxSpecies?: number
@@ -176,6 +178,13 @@ export function ElementDetailsBody({
   const solidTitle = isMetalElement
     ? `${element.nameFr} métallique`
     : `${element.nameFr} solide`
+
+  const elementRadioisotopes = useMemo(() => {
+    if (!catalog?.radioisotopes) return []
+    return catalog.radioisotopes.filter(
+      (r) => r.atomicNumber === element.atomicNumber,
+    )
+  }, [catalog, element.atomicNumber])
 
   const relatedSpecies = useMemo(() => {
     if (!showRelatedSpecies || !catalog) return []
@@ -524,6 +533,52 @@ export function ElementDetailsBody({
           )}
         </dl>
       </div>
+
+      {/* Radioactivity link when element is radioactive or has curated radioisotopes */}
+      {(element.radioactive || elementRadioisotopes.length > 0) &&
+        onOpenInRadioactivity && (
+          <div className="border-t border-border/60 pt-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Radioactivité
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenInRadioactivity(
+                    element.atomicNumber,
+                    elementRadioisotopes[0]?.id,
+                  )
+                }
+                className="rounded px-2 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-accent hover:text-amber-200"
+              >
+                Simuler la décroissance
+              </button>
+            </div>
+
+            {elementRadioisotopes.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {elementRadioisotopes.map((iso) => (
+                  <button
+                    key={iso.id}
+                    type="button"
+                    onClick={() => onOpenInRadioactivity(element.atomicNumber, iso.id)}
+                    className="inline-flex items-center gap-1.5 rounded border border-border/70 bg-card px-2 py-1 text-[11px] text-zinc-200 hover:bg-accent hover:text-foreground"
+                  >
+                    <Nuclide
+                      symbol={iso.symbol}
+                      A={iso.massNumber}
+                      Z={iso.atomicNumber}
+                    />
+                    <span className="tabular-nums text-muted-foreground">
+                      ({iso.halfLifeDisplay})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Related Species from SQLite */}
       {showRelatedSpecies && catalog && (

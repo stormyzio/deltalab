@@ -7,6 +7,11 @@ import type {
   CatalogSolutionRecord,
   CatalogSpeciesRecord,
   CatalogSummary,
+  CrystalLatticeType,
+  CrystalRecord,
+  CrystalSpeciesSite,
+  DecayChainStep,
+  DecayMode,
   ElementBlock,
   ElementCategory,
   ElementRecord,
@@ -15,6 +20,7 @@ import type {
   PhCharacter,
   PhysicalState,
   PredictReactionResponse,
+  RadioisotopeRecord,
   ReactionCategory,
   ReactionConstantsResponse,
   RedoxCoupleRecord,
@@ -279,6 +285,8 @@ export function getCatalogSummary(): CatalogSummary {
     solubilityProductsCount: count('solubility_products'),
     acidBaseCouplesCount: count('acid_base_couples'),
     alloysCount: count('alloys'),
+    crystalsCount: count('crystals'),
+    radioisotopesCount: count('radioisotopes'),
   }
 }
 
@@ -468,7 +476,119 @@ export function getFullCatalog(): FullCatalogResponse {
     usesFr: a.uses_fr,
   }))
 
-  return { summary, elements, species, solutions, reactions, vessels, alloys }
+  const crystalRows = db
+    .prepare('SELECT * FROM crystals ORDER BY rowid ASC')
+    .all() as unknown as Array<{
+    id: string
+    name_fr: string
+    formula: string
+    display_formula: string
+    system_fr: string
+    lattice_type: string
+    lattice_label_fr: string
+    bond_type_fr: string
+    a_pm: number
+    b_pm: number | null
+    c_pm: number | null
+    alpha_deg: number | null
+    beta_deg: number | null
+    gamma_deg: number | null
+    molar_mass_g_per_mol: number
+    formula_units_z: number
+    coordination_label: string
+    packing_efficiency_pct: number
+    density_g_per_cm3: number
+    melting_point_c: number | null
+    mohs_hardness: number | null
+    color_hex: string
+    tangency_formula: string
+    multiplicity_breakdown_fr: string
+    description_fr: string
+    uses_fr: string
+    species_json: string
+  }>
+
+  const crystals: CrystalRecord[] = crystalRows.map((c) => ({
+    id: c.id,
+    nameFr: c.name_fr,
+    formula: c.formula,
+    displayFormula: c.display_formula,
+    systemFr: c.system_fr as CrystalRecord['systemFr'],
+    latticeType: c.lattice_type as CrystalLatticeType,
+    latticeLabelFr: c.lattice_label_fr,
+    bondTypeFr: c.bond_type_fr as CrystalRecord['bondTypeFr'],
+    aPm: c.a_pm,
+    bPm: c.b_pm ?? null,
+    cPm: c.c_pm,
+    alphaDeg: c.alpha_deg ?? null,
+    betaDeg: c.beta_deg ?? null,
+    gammaDeg: c.gamma_deg ?? null,
+    molarMassGPerMol: c.molar_mass_g_per_mol,
+    formulaUnitsZ: c.formula_units_z,
+    coordinationLabel: c.coordination_label,
+    packingEfficiencyPct: c.packing_efficiency_pct,
+    densityGPerCm3: c.density_g_per_cm3,
+    meltingPointC: c.melting_point_c,
+    mohsHardness: c.mohs_hardness,
+    colorHex: c.color_hex,
+    tangencyFormula: c.tangency_formula,
+    multiplicityBreakdownFr: c.multiplicity_breakdown_fr,
+    descriptionFr: c.description_fr,
+    usesFr: c.uses_fr,
+    species: JSON.parse(c.species_json) as CrystalSpeciesSite[],
+  }))
+
+  const radioRows = db
+    .prepare('SELECT * FROM radioisotopes ORDER BY atomic_number ASC, mass_number ASC')
+    .all() as unknown as Array<{
+    id: string
+    symbol: string
+    atomic_number: number
+    mass_number: number
+    name_fr: string
+    half_life_seconds: number
+    half_life_display: string
+    decay_mode: string
+    has_gamma: number
+    daughter_symbol: string
+    daughter_z: number
+    daughter_a: number
+    energy_mev: number | null
+    category_fr: string
+    uses_fr: string
+    decay_chain_json: string
+  }>
+
+  const radioisotopes: RadioisotopeRecord[] = radioRows.map((r) => ({
+    id: r.id,
+    symbol: r.symbol,
+    atomicNumber: r.atomic_number,
+    massNumber: r.mass_number,
+    nameFr: r.name_fr,
+    halfLifeSeconds: r.half_life_seconds,
+    halfLifeDisplay: r.half_life_display,
+    decayMode: r.decay_mode as DecayMode,
+    hasGamma: Boolean(r.has_gamma),
+    daughterSymbol: r.daughter_symbol,
+    daughterZ: r.daughter_z,
+    daughterA: r.daughter_a,
+    energyMeV: r.energy_mev,
+    categoryFr: r.category_fr as RadioisotopeRecord['categoryFr'],
+    usesFr: r.uses_fr,
+    decayChain: JSON.parse(r.decay_chain_json) as DecayChainStep[],
+  }))
+
+  return {
+    summary,
+    elements,
+    species,
+    solutions,
+    reactions,
+    vessels,
+    alloys,
+    crystals,
+    radioisotopes,
+  }
 }
 
 interface RawRedoxRow {

@@ -26,6 +26,11 @@ interface CatalogFilterBarProps {
   alloyFamilyFilter?: string
   onAlloyFamilyFilter?: (val: string) => void
   alloyFamilies?: string[]
+  crystalBondFilter?: 'all' | 'Métallique' | 'Ionique' | 'Covalent'
+  onCrystalBondFilter?: (val: 'all' | 'Métallique' | 'Ionique' | 'Covalent') => void
+  crystalSystemFilter?: string
+  onCrystalSystemFilter?: (val: string) => void
+  crystalSystems?: string[]
   activeCount: number
 }
 
@@ -44,6 +49,11 @@ export function CatalogFilterBar({
   alloyFamilyFilter = 'all',
   onAlloyFamilyFilter,
   alloyFamilies = [],
+  crystalBondFilter = 'all',
+  onCrystalBondFilter,
+  crystalSystemFilter = 'all',
+  onCrystalSystemFilter,
+  crystalSystems = [],
   activeCount,
 }: CatalogFilterBarProps) {
   return (
@@ -161,6 +171,45 @@ export function CatalogFilterBar({
             ))}
           </>
         )}
+
+        {section === 'crystals' &&
+          onCrystalBondFilter &&
+          onCrystalSystemFilter && (
+            <>
+              {(
+                [
+                  ['all', 'Toutes liaisons'],
+                  ['Métallique', 'Métalliques'],
+                  ['Ionique', 'Ioniques'],
+                  ['Covalent', 'Covalents'],
+                ] as const
+              ).map(([val, label]) => (
+                <FilterChip
+                  key={val}
+                  active={crystalBondFilter === val}
+                  onClick={() => onCrystalBondFilter(val)}
+                >
+                  {label}
+                </FilterChip>
+              ))}
+              <Separator orientation="vertical" className="mx-1.5 h-3.5" />
+              <FilterChip
+                active={crystalSystemFilter === 'all'}
+                onClick={() => onCrystalSystemFilter('all')}
+              >
+                Tous systèmes
+              </FilterChip>
+              {crystalSystems.map((sys) => (
+                <FilterChip
+                  key={sys}
+                  active={crystalSystemFilter === sys}
+                  onClick={() => onCrystalSystemFilter(sys)}
+                >
+                  {sys}
+                </FilterChip>
+              ))}
+            </>
+          )}
       </div>
 
       <span className="inline-block min-w-[88px] shrink-0 whitespace-nowrap text-right text-[10.5px] tabular-nums text-muted-foreground">

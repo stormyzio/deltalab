@@ -12,6 +12,7 @@ import type {
   AlloyRecord,
   CanvasFlaskNode,
   CanvasNode,
+  CatalogSpeciesRecord,
   ElementRecord,
   PhIndicatorId,
   SpeciesRecord,
@@ -23,6 +24,10 @@ import {
   getSolidHitTest,
   getThermalChamberHitTest,
 } from '@/lib/canvas-geometry'
+import {
+  type DistillationSessionState,
+  findDistillationPairs,
+} from '@/lib/distillation-engine'
 import { findTitrationPairs } from '@/lib/titration-engine'
 import type { LabPresetDefinition, SavedWorkbenchRecord } from '@/lib/lab-presets'
 import { cn } from '@/lib/utils'
@@ -56,6 +61,7 @@ import {
   CanvasViewportHud,
 } from '@/components/canvas/CanvasOverlayChrome'
 import { LabPresetsPopover } from '@/components/canvas/LabPresetsPopover'
+import { DistillationDrawer } from '@/components/canvas/DistillationDrawer'
 import {
   TitrationDrawer,
   type TitrationSessionState,
@@ -75,6 +81,7 @@ interface LabCanvasProps {
   hydrated: boolean
   nodes: CanvasNode[]
   elementsBySymbol: Map<string, ElementRecord>
+  speciesMap: Map<string, CatalogSpeciesRecord>
   alloys: AlloyRecord[]
   selectedIds: Set<string>
   viewport: ViewportTransform
@@ -183,6 +190,19 @@ interface LabCanvasProps {
   onResetTitrationSession: () => void
   onCloseTitration: () => void
   onSetFlaskIndicator: (flaskId: string, indicatorId: PhIndicatorId | null) => void
+  distillationSession: DistillationSessionState | null
+  onOpenDistillation: (
+    sourceId?: string,
+    receiverId?: string,
+    mode?: 'simple' | 'fractional',
+  ) => void
+  onStepDistillationMl: (volumeMl: number) => void
+  onToggleDistillationRunning: () => void
+  onCycleDistillationSpeed: () => void
+  onSetDistillationMode: (mode: 'simple' | 'fractional') => void
+  onSwapDistillationReceiver: () => void
+  onResetDistillationSession: () => void
+  onCloseDistillation: () => void
 }
 
 interface MarqueeState {
@@ -227,6 +247,7 @@ export function LabCanvas({
   hydrated,
   nodes,
   elementsBySymbol,
+  speciesMap,
   alloys,
   selectedIds,
   viewport,
@@ -301,6 +322,15 @@ export function LabCanvas({
   onResetTitrationSession,
   onCloseTitration,
   onSetFlaskIndicator,
+  distillationSession,
+  onOpenDistillation,
+  onStepDistillationMl,
+  onToggleDistillationRunning,
+  onCycleDistillationSpeed,
+  onSetDistillationMode,
+  onSwapDistillationReceiver,
+  onResetDistillationSession,
+  onCloseDistillation,
 }: LabCanvasProps) {
   const [toolMode, setToolMode] = useState<'select' | 'pan'>('select')
   const [spacePressed, setSpacePressed] = useState(false)
@@ -1579,6 +1609,9 @@ export function LabCanvas({
               dripping={Boolean(
                 titrationSession?.running && titrationSession.buretteId === node.id,
               )}
+              heatingOverride={Boolean(
+                distillationSession?.running && distillationSession.sourceId === node.id,
+              )}
               isPourSource={
                 (transferActive?.kind === 'pour' &&
                   transferActive.sourceNodeId === node.id) ||
@@ -1785,12 +1818,42 @@ export function LabCanvas({
         onClearCanvas={onClearCanvas}
       />
 
-      {/* Interactive titration console or quick reopen button */}
+      {/* Interactive titration or distillation console & quick reopen buttons */}
       {(() => {
         const flasks = nodes.filter(
           (n): n is CanvasFlaskNode => n.kind === 'flask',
         )
         const { burettes, analytes } = findTitrationPairs(flasks)
+        const { sources: distSources, receivers: distReceivers } =
+          findDistillationPairs(flasks, speciesMap)
+
+        if (distillationSession) {
+          const src = flasks.find((f) => f.id === distillationSession.sourceId) ?? null
+          const recv = flasks.find((f) => f.id === distillationSession.receiverId) ?? null
+          if (src && recv) {
+            return (
+              <DistillationDrawer
+                session={distillationSession}
+                sources={distSources}
+                receivers={distReceivers}
+                source={src}
+                receiver={recv}
+                speciesMap={speciesMap}
+                onChangePair={(sId, rId) =>
+                  onOpenDistillation(sId, rId, distillationSession.mode)
+                }
+                onStepMl={onStepDistillationMl}
+                onToggleRunning={onToggleDistillationRunning}
+                onCycleSpeed={onCycleDistillationSpeed}
+                onSetMode={onSetDistillationMode}
+                onSwapReceiver={onSwapDistillationReceiver}
+                onResetSession={onResetDistillationSession}
+                onClose={onCloseDistillation}
+              />
+            )
+          }
+        }
+
         if (titrationSession) {
           const b = flasks.find((f) => f.id === titrationSession.buretteId) ?? null
           const a = flasks.find((f) => f.id === titrationSession.analyteId) ?? null
@@ -1812,12 +1875,28 @@ export function LabCanvas({
             />
           )
         }
-        if (burettes.length > 0 && analytes.length > 0) {
-          return (
-            <div
-              onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto absolute bottom-3 right-3 z-20"
-            >
+
+        const hasTitrationPair = burettes.length > 0 && analytes.length > 0
+        const hasDistillBallon = distSources.some(
+          (s) => s.vessel.vesselType === 'round_bottom_flask',
+        )
+        if (!hasTitrationPair && !hasDistillBallon) return null
+
+        return (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto absolute bottom-3 right-3 z-20 flex items-center gap-1.5"
+          >
+            {hasDistillBallon && (
+              <button
+                type="button"
+                onClick={() => onOpenDistillation()}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-panel/95 px-3 text-xs font-medium text-foreground shadow-lg hover:bg-accent"
+              >
+                <span>Montage distillation</span>
+              </button>
+            )}
+            {hasTitrationPair && (
               <button
                 type="button"
                 onClick={() => onOpenTitration()}
@@ -1825,10 +1904,9 @@ export function LabCanvas({
               >
                 <span>Suivi de titrage</span>
               </button>
-            </div>
-          )
-        }
-        return null
+            )}
+          </div>
+        )
       })()}
     </div>
   )

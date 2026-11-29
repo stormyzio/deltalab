@@ -3,7 +3,13 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ChemText } from '@/components/ui/chem-text'
 
-export type CatalogSection = 'species' | 'solutions' | 'reactions' | 'vessels' | 'alloys'
+export type CatalogSection =
+  | 'species'
+  | 'solutions'
+  | 'reactions'
+  | 'vessels'
+  | 'alloys'
+  | 'crystals'
 export type ReactionSubTab = 'named' | 'redox' | 'ks' | 'pka'
 export type SortDir = 'asc' | 'desc'
 

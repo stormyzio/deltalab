@@ -190,6 +190,29 @@ export function FlaskContentSubcard({
               {formatVolumeMl(immiscible.volumeMl)}
             </span>
           </div>
+          {immiscible.extractedSolutes && immiscible.extractedSolutes.length > 0 && (
+            <ul className="space-y-0.5 pl-3">
+              {immiscible.extractedSolutes.map((ext) => (
+                <li
+                  key={`ext-top-${ext.speciesId}`}
+                  className="flex items-baseline justify-between gap-2 text-[10px] text-zinc-300"
+                >
+                  <span className="flex min-w-0 items-center gap-1">
+                    {ext.colorHex && (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: ext.colorHex }}
+                      />
+                    )}
+                    <ChemFormula value={ext.displayFormula} />
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {Math.round(ext.partitionFraction * 100)} %
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </SubcardSection>
       )}
 
@@ -315,6 +338,29 @@ export function FlaskContentSubcard({
               {formatVolumeMl(immiscible.volumeMl)}
             </span>
           </div>
+          {immiscible.extractedSolutes && immiscible.extractedSolutes.length > 0 && (
+            <ul className="space-y-0.5 pl-3">
+              {immiscible.extractedSolutes.map((ext) => (
+                <li
+                  key={`ext-top-${ext.speciesId}`}
+                  className="flex items-baseline justify-between gap-2 text-[10px] text-zinc-300"
+                >
+                  <span className="flex min-w-0 items-center gap-1">
+                    {ext.colorHex && (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: ext.colorHex }}
+                      />
+                    )}
+                    <ChemFormula value={ext.displayFormula} />
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {Math.round(ext.partitionFraction * 100)} %
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </SubcardSection>
       )}
 

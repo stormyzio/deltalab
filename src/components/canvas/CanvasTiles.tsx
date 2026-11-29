@@ -312,6 +312,7 @@ export const FlaskTile = memo(function FlaskTile({
   altCopy,
   pulsing,
   dripping = false,
+  heatingOverride = false,
   isPourSource = false,
   pendingPourSource = null,
   dropHovered,
@@ -336,6 +337,7 @@ export const FlaskTile = memo(function FlaskTile({
   altCopy: boolean
   pulsing: boolean
   dripping?: boolean
+  heatingOverride?: boolean
   isPourSource?: boolean
   pendingPourSource?: CanvasFlaskNode | null
   dropHovered: boolean
@@ -395,7 +397,8 @@ export const FlaskTile = memo(function FlaskTile({
   const rxn = projected.reaction
   const availableReactions = solution.availableReactions ?? []
   const heatingActive =
-    typeof node.heaterTargetC === 'number' && node.heaterTargetC >= 35
+    heatingOverride ||
+    (typeof node.heaterTargetC === 'number' && node.heaterTargetC >= 35)
 
   return (
     <div

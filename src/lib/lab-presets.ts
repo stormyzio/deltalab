@@ -26,11 +26,17 @@ export interface LabPresetDefinition {
   id: string
   titleFr: string
   subtitleFr: string
-  categoryFr: 'Titrage' | 'Précipitation' | 'Cinétique & Gaz'
+  categoryFr: 'Titrage' | 'Précipitation' | 'Cinétique & Gaz' | 'Extraction' | 'Distillation'
   /** If set, automatically opens the titration panel pairing these flask keys */
   autoTitration?: {
     buretteKey: string
     analyteKey: string
+  }
+  /** If set, automatically opens the distillation panel pairing these flask keys */
+  autoDistillation?: {
+    sourceKey: string
+    receiverKey: string
+    mode?: 'simple' | 'fractional'
   }
   flasks: LabPresetFlaskSpec[]
 }
@@ -213,6 +219,122 @@ export const LAB_TP_PRESETS: LabPresetDefinition[] = [
         probes: ['ph', 'thermometer'],
         stirrerOn: true,
         heaterTargetC: 45,
+      },
+    ],
+  },
+  {
+    id: 'tp_extraction_i2',
+    titleFr: 'Extraction du diiode (eau / cyclohexane)',
+    subtitleFr: 'I₂ migre de la phase aqueuse vers le cyclohexane (d = 0,78 · violet)',
+    categoryFr: 'Extraction',
+    flasks: [
+      {
+        key: 'ampoule',
+        vesselType: 'separatory_funnel',
+        capacityMl: 250,
+        dx: -95,
+        dy: -25,
+        customLabel: 'Eau iodée + cyclohexane',
+        waterVolumeMl: 50,
+        solutesMol: { i2: 0.0008, c6h12: 0.45 },
+      },
+      {
+        key: 'rec_becher',
+        vesselType: 'beaker',
+        capacityMl: 100,
+        dx: 135,
+        dy: 40,
+        customLabel: 'Bécher de recette',
+        waterVolumeMl: 0,
+        solutesMol: {},
+      },
+    ],
+  },
+  {
+    id: 'tp_extraction_chcl3',
+    titleFr: 'Décantation eau / chloroforme',
+    subtitleFr: 'Phase organique plus dense (d = 1,49) sous l’eau · extraction de I₂',
+    categoryFr: 'Extraction',
+    flasks: [
+      {
+        key: 'ampoule',
+        vesselType: 'separatory_funnel',
+        capacityMl: 250,
+        dx: -95,
+        dy: -25,
+        customLabel: 'Eau iodée + chloroforme',
+        waterVolumeMl: 50,
+        solutesMol: { i2: 0.0008, chcl3: 0.45 },
+      },
+      {
+        key: 'rec_becher',
+        vesselType: 'beaker',
+        capacityMl: 100,
+        dx: 135,
+        dy: 40,
+        customLabel: 'Bécher de recette',
+        waterVolumeMl: 0,
+        solutesMol: {},
+      },
+    ],
+  },
+  {
+    id: 'tp_distillation_acetone_eau',
+    titleFr: 'Distillation acétone / eau',
+    subtitleFr: 'Séparation fractionnée · palier à 56 °C puis montée à 100 °C',
+    categoryFr: 'Distillation',
+    autoDistillation: { sourceKey: 'ballon', receiverKey: 'erlen', mode: 'fractional' },
+    flasks: [
+      {
+        key: 'ballon',
+        vesselType: 'round_bottom_flask',
+        capacityMl: 250,
+        dx: -125,
+        dy: -15,
+        customLabel: 'Mélange acétone / eau',
+        waterVolumeMl: 40,
+        solutesMol: { c3h6o: 0.55 },
+        probes: ['thermometer'],
+      },
+      {
+        key: 'erlen',
+        vesselType: 'erlenmeyer',
+        capacityMl: 100,
+        dx: 135,
+        dy: 20,
+        customLabel: 'Distillat · Fraction 1',
+        waterVolumeMl: 0,
+        solutesMol: {},
+      },
+    ],
+  },
+  {
+    id: 'tp_distillation_ethanol_eau',
+    titleFr: 'Distillation éthanol / eau',
+    subtitleFr: 'Colonne de Vigreux · azéotrope à 78,2 °C puis eau à 100 °C',
+    categoryFr: 'Distillation',
+    autoDistillation: { sourceKey: 'ballon', receiverKey: 'erlen', mode: 'fractional' },
+    flasks: [
+      {
+        key: 'ballon',
+        vesselType: 'round_bottom_flask',
+        capacityMl: 250,
+        dx: -125,
+        dy: -15,
+        customLabel: 'Mélange eau / éthanol',
+        waterVolumeMl: 40,
+        solutesMol: { c2h6o: 0.65 },
+        probes: ['thermometer'],
+      },
+      {
+        key: 'erlen',
+        vesselType: 'erlenmeyer',
+        capacityMl: 100,
+        dx: 135,
+        dy: 20,
+        customLabel: 'Distillat · Fraction 1',
+        waterVolumeMl: 0,
+        solutesMol: {},
       },
     ],
   },

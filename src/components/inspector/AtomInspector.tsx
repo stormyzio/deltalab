@@ -14,12 +14,14 @@ export function AtomInspector({
   catalog,
   onConvertToSolid,
   onOpenInCatalog,
+  onOpenInRadioactivity,
 }: {
   node: CanvasAtomNode
   element: ElementRecord | null
   catalog: FullCatalogResponse | null
   onConvertToSolid?: () => void
   onOpenInCatalog: (target: CatalogJumpTarget) => void
+  onOpenInRadioactivity?: (atomicNumber: number, isotopeId?: string) => void
 }) {
   const cat = CATEGORY_META[node.category]
   const massNumber = element
@@ -78,6 +80,7 @@ export function AtomInspector({
           element={element}
           catalog={catalog}
           onJumpToSpecies={(id) => onOpenInCatalog({ section: 'species', id })}
+          onOpenInRadioactivity={onOpenInRadioactivity}
           solidAction={
             onConvertToSolid
               ? { label: 'Convertir en bloc (S)', onClick: onConvertToSolid }

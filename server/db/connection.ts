@@ -164,6 +164,23 @@ export function getDb(): DatabaseSync {
     }
   }
 
+  const crystalsTableRow = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'crystals'")
+    .get() as { sql: string } | undefined
+  if (crystalsTableRow) {
+    const crystalCols = db
+      .prepare('PRAGMA table_info(crystals)')
+      .all() as Array<{ name: string }>
+    if (!crystalCols.some((c) => c.name === 'alpha_deg') || !crystalCols.some((c) => c.name === 'b_pm')) {
+      db.exec('DROP TABLE IF EXISTS crystals')
+      try {
+        db.exec("DELETE FROM meta WHERE key = 'seed_version'")
+      } catch {
+        // meta may not exist yet
+      }
+    }
+  }
+
   db.exec(schemaSql)
   db.exec(
     'CREATE INDEX IF NOT EXISTS idx_species_atom_sig_charge ON species(atom_signature, charge)',

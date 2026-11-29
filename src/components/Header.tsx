@@ -6,9 +6,11 @@ import {
   Database,
   Droplets,
   FlaskConical,
+  Gem,
   Grid3x3,
   Keyboard,
   PanelRight,
+  Radiation,
   Scale,
   Share2,
 } from 'lucide-react'
@@ -26,11 +28,13 @@ export type AppView =
   | 'lewis'
   | 'equations'
   | 'periodic'
+  | 'radioactivity'
   | 'species'
   | 'solutions'
   | 'reactions'
   | 'vessels'
   | 'alloys'
+  | 'crystals'
 
 interface HeaderProps {
   activeView: AppView
@@ -126,6 +130,21 @@ export function Header({
             <span className="lg:hidden">Tableau</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => onViewChange('radioactivity')}
+            aria-current={activeView === 'radioactivity' ? 'page' : undefined}
+            className={cn(
+              'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium',
+              activeView === 'radioactivity'
+                ? 'bg-accent text-foreground'
+                : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+            )}
+          >
+            <Radiation className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+            <span>Radioactivité</span>
+          </button>
+
           <Separator orientation="vertical" className="mx-1.5 h-4 shrink-0" />
 
           <button
@@ -202,6 +221,21 @@ export function Header({
             <Box className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
             <span>Alliages</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => onViewChange('crystals')}
+            aria-current={activeView === 'crystals' ? 'page' : undefined}
+            className={cn(
+              'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium',
+              activeView === 'crystals'
+                ? 'bg-accent text-foreground'
+                : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+            )}
+          >
+            <Gem className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+            <span>Cristaux</span>
+          </button>
         </nav>
       </div>
 
@@ -264,6 +298,22 @@ export function Header({
                     <dt className="text-muted-foreground">Alliages</dt>
                     <dd className="text-right tabular-nums text-foreground">
                       {summary.alloysCount}
+                    </dd>
+                  </>
+                )}
+                {typeof summary.crystalsCount === 'number' && (
+                  <>
+                    <dt className="text-muted-foreground">Cristaux</dt>
+                    <dd className="text-right tabular-nums text-foreground">
+                      {summary.crystalsCount}
+                    </dd>
+                  </>
+                )}
+                {typeof summary.radioisotopesCount === 'number' && (
+                  <>
+                    <dt className="text-muted-foreground">Isotopes</dt>
+                    <dd className="text-right tabular-nums text-foreground">
+                      {summary.radioisotopesCount}
                     </dd>
                   </>
                 )}

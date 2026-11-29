@@ -646,5 +646,232 @@ export const IONS_SEED: SpeciesSeed[] = [
       "dissolutionType": "ionic_complete",
       "colorHex": "#1d4ed8"
     }
+  },
+  {
+    "id": "s2o8_2minus",
+    "formula": "S2O8^2-",
+    "displayFormula": "S₂O₈²⁻",
+    "nameFr": "Ion peroxodisulfate",
+    "iupacName": "peroxydisulfate",
+    "casNumber": "15092-81-6",
+    "kind": "ion",
+    "charge": -2,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion oxydant incolore en solution aqueuse",
+    "composition": { "S": 2, "O": 8 },
+    "families": ["Ion"],
+    "popularity": 11045,
+    "usesFr": "Oxydant très puissant (E° = 2,01 V) célèbre pour la cinétique lente avec les ions iodure I⁻.",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete" },
+    "lewis": {
+      "totalCharge": -2,
+      "atoms": [
+        { "id": "s1", "symbol": "S", "x": -78, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "s2", "symbol": "S", "x": 78, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "op1", "symbol": "O", "x": -24, "y": -14, "lonePairs": 2, "charge": 0 },
+        { "id": "op2", "symbol": "O", "x": 24, "y": 14, "lonePairs": 2, "charge": 0 },
+        { "id": "o1a", "symbol": "O", "x": -78, "y": -54, "lonePairs": 2, "charge": 0 },
+        { "id": "o1b", "symbol": "O", "x": -78, "y": 54, "lonePairs": 2, "charge": 0 },
+        { "id": "o1c", "symbol": "O", "x": -132, "y": 0, "lonePairs": 3, "charge": -1 },
+        { "id": "o2a", "symbol": "O", "x": 78, "y": -54, "lonePairs": 2, "charge": 0 },
+        { "id": "o2b", "symbol": "O", "x": 78, "y": 54, "lonePairs": 2, "charge": 0 },
+        { "id": "o2c", "symbol": "O", "x": 132, "y": 0, "lonePairs": 3, "charge": -1 }
+      ],
+      "bonds": [
+        { "from": "s1", "to": "op1", "order": 1 },
+        { "from": "op1", "to": "op2", "order": 1 },
+        { "from": "op2", "to": "s2", "order": 1 },
+        { "from": "s1", "to": "o1a", "order": 2 },
+        { "from": "s1", "to": "o1b", "order": 2 },
+        { "from": "s1", "to": "o1c", "order": 1 },
+        { "from": "s2", "to": "o2a", "order": 2 },
+        { "from": "s2", "to": "o2b", "order": 2 },
+        { "from": "s2", "to": "o2c", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "io3_minus",
+    "formula": "IO3-",
+    "displayFormula": "IO₃⁻",
+    "nameFr": "Ion iodate",
+    "iupacName": "iodate",
+    "casNumber": "15454-31-6",
+    "kind": "ion",
+    "charge": -1,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion oxydant incolore en solution aqueuse",
+    "composition": { "I": 1, "O": 3 },
+    "families": ["Ion"],
+    "popularity": 11020,
+    "usesFr": "Oxydant utilisé dans la réaction de Dushman avec I⁻ (E° = 1,20 V) et dans l’enrichissement du sel de table.",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete" },
+    "lewis": {
+      "totalCharge": -1,
+      "atoms": [
+        { "id": "i1", "symbol": "I", "x": 0, "y": 0, "lonePairs": 1, "charge": 0 },
+        { "id": "o1", "symbol": "O", "x": 0, "y": -56, "lonePairs": 2, "charge": 0 },
+        { "id": "o2", "symbol": "O", "x": -52, "y": 30, "lonePairs": 2, "charge": 0 },
+        { "id": "o3", "symbol": "O", "x": 52, "y": 30, "lonePairs": 3, "charge": -1 }
+      ],
+      "bonds": [
+        { "from": "i1", "to": "o1", "order": 2 },
+        { "from": "i1", "to": "o2", "order": 2 },
+        { "from": "i1", "to": "o3", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "hs_minus",
+    "formula": "HS-",
+    "displayFormula": "HS⁻",
+    "nameFr": "Ion hydrogénosulfure",
+    "iupacName": "hydrosulfide",
+    "casNumber": "15035-72-0",
+    "kind": "ion",
+    "charge": -1,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion basique et réducteur incolore en solution",
+    "composition": { "H": 1, "S": 1 },
+    "families": ["Ion"],
+    "popularity": 10980,
+    "pkaValues": [12.9],
+    "usesFr": "Base conjuguée du sulfure d’hydrogène H₂S et agent de précipitation des sulfures métalliques.",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete", "phCharacter": "basic_weak" },
+    "lewis": {
+      "totalCharge": -1,
+      "atoms": [
+        { "id": "s1", "symbol": "S", "x": -18, "y": 0, "lonePairs": 3, "charge": -1 },
+        { "id": "h1", "symbol": "H", "x": 34, "y": 0, "lonePairs": 0, "charge": 0 }
+      ],
+      "bonds": [{ "from": "s1", "to": "h1", "order": 1 }]
+    }
+  },
+  {
+    "id": "hc2o4_minus",
+    "formula": "HC2O4-",
+    "displayFormula": "HC₂O₄⁻",
+    "nameFr": "Ion hydrogénooxalate",
+    "iupacName": "hydrogen oxalate",
+    "casNumber": "920-52-5",
+    "kind": "ion",
+    "charge": -1,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion ampholyte incolore en solution aqueuse",
+    "composition": { "H": 1, "C": 2, "O": 4 },
+    "families": ["Ion", "Carboxylate"],
+    "popularity": 10970,
+    "pkaValues": [4.28],
+    "usesFr": "Espèce intermédiaire amphotère du diacide oxalique (H₂C₂O₄ / HC₂O₄⁻ / C₂O₄²⁻).",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete", "phCharacter": "acidic_weak" },
+    "lewis": {
+      "totalCharge": -1,
+      "atoms": [
+        { "id": "c1", "symbol": "C", "x": -30, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "c2", "symbol": "C", "x": 30, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "o1", "symbol": "O", "x": -52, "y": -48, "lonePairs": 2, "charge": 0 },
+        { "id": "o2", "symbol": "O", "x": -78, "y": 28, "lonePairs": 2, "charge": 0 },
+        { "id": "h1", "symbol": "H", "x": -118, "y": 28, "lonePairs": 0, "charge": 0 },
+        { "id": "o3", "symbol": "O", "x": 52, "y": -48, "lonePairs": 2, "charge": 0 },
+        { "id": "o4", "symbol": "O", "x": 78, "y": 28, "lonePairs": 3, "charge": -1 }
+      ],
+      "bonds": [
+        { "from": "c1", "to": "c2", "order": 1 },
+        { "from": "c1", "to": "o1", "order": 2 },
+        { "from": "c1", "to": "o2", "order": 1 },
+        { "from": "o2", "to": "h1", "order": 1 },
+        { "from": "c2", "to": "o3", "order": 2 },
+        { "from": "c2", "to": "o4", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "cn_minus",
+    "formula": "CN-",
+    "displayFormula": "CN⁻",
+    "nameFr": "Ion cyanure",
+    "iupacName": "cyanide",
+    "casNumber": "57-12-5",
+    "kind": "ion",
+    "charge": -1,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion incolore très toxique en solution aqueuse",
+    "composition": { "C": 1, "N": 1 },
+    "families": ["Ion", "Nitrile"],
+    "popularity": 10990,
+    "ghsPictograms": ["GHS06", "GHS09"],
+    "ghsSignalWord": "Danger",
+    "usesFr": "Ligand à champ fort en chimie de coordination et extraction hydrométallurgique de l’or.",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete", "phCharacter": "basic_weak" },
+    "lewis": {
+      "totalCharge": -1,
+      "atoms": [
+        { "id": "c1", "symbol": "C", "x": -26, "y": 0, "lonePairs": 1, "charge": -1 },
+        { "id": "n1", "symbol": "N", "x": 26, "y": 0, "lonePairs": 1, "charge": 0 }
+      ],
+      "bonds": [{ "from": "c1", "to": "n1", "order": 3 }]
+    }
+  },
+  {
+    "id": "so3_2minus",
+    "formula": "SO3^2-",
+    "displayFormula": "SO₃²⁻",
+    "nameFr": "Ion sulfite",
+    "iupacName": "sulfite",
+    "casNumber": "14265-45-3",
+    "kind": "ion",
+    "charge": -2,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion réducteur incolore en solution aqueuse",
+    "composition": { "S": 1, "O": 3 },
+    "families": ["Ion"],
+    "popularity": 11010,
+    "usesFr": "Antioxydant et conservateur (vinification), réducteur doux oxydé en sulfate SO₄²⁻.",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete", "phCharacter": "basic_weak" },
+    "lewis": {
+      "totalCharge": -2,
+      "atoms": [
+        { "id": "s1", "symbol": "S", "x": 0, "y": 0, "lonePairs": 1, "charge": 0 },
+        { "id": "o1", "symbol": "O", "x": 0, "y": -56, "lonePairs": 2, "charge": 0 },
+        { "id": "o2", "symbol": "O", "x": -52, "y": 30, "lonePairs": 3, "charge": -1 },
+        { "id": "o3", "symbol": "O", "x": 52, "y": 30, "lonePairs": 3, "charge": -1 }
+      ],
+      "bonds": [
+        { "from": "s1", "to": "o1", "order": 2 },
+        { "from": "s1", "to": "o2", "order": 1 },
+        { "from": "s1", "to": "o3", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "hcoo_minus",
+    "formula": "HCOO-",
+    "displayFormula": "HCOO⁻",
+    "nameFr": "Ion méthanoate (formiate)",
+    "iupacName": "formate",
+    "casNumber": "71-47-6",
+    "kind": "ion",
+    "charge": -1,
+    "standardState": "aqueous",
+    "appearanceFr": "Anion carboxylate incolore en solution aqueuse",
+    "composition": { "H": 1, "C": 1, "O": 2 },
+    "families": ["Ion", "Carboxylate"],
+    "popularity": 11005,
+    "usesFr": "Base conjuguée de l’acide méthanoïque HCOOH et réducteur modéré.",
+    "aqueous": { "soluble": true, "dissolutionType": "ionic_complete", "phCharacter": "basic_weak" },
+    "lewis": {
+      "totalCharge": -1,
+      "atoms": [
+        { "id": "c1", "symbol": "C", "x": 0, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "h1", "symbol": "H", "x": -48, "y": 14, "lonePairs": 0, "charge": 0 },
+        { "id": "o1", "symbol": "O", "x": 0, "y": -56, "lonePairs": 2, "charge": 0 },
+        { "id": "o2", "symbol": "O", "x": 52, "y": 24, "lonePairs": 3, "charge": -1 }
+      ],
+      "bonds": [
+        { "from": "c1", "to": "h1", "order": 1 },
+        { "from": "c1", "to": "o1", "order": 2 },
+        { "from": "c1", "to": "o2", "order": 1 }
+      ]
+    }
   }
 ]

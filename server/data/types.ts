@@ -44,7 +44,7 @@ export interface SpeciesSeed {
   pubchemCid?: number | null
   kind: SpeciesKind
   charge?: number
-  molarMass: number
+  molarMass?: number
   standardState: PhysicalState
   meltingPointC?: number | null
   boilingPointC?: number | null
@@ -64,6 +64,7 @@ export interface SpeciesSeed {
   identificationFr?: string
   aqueous?: AqueousBehaviorDef
   lewis?: LewisStructure
+  ionicUnits?: Array<{ ionId?: string; symbol?: string; charge?: number; count: number }>
   behaviors?: Record<string, unknown>
 }
 

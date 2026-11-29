@@ -196,6 +196,57 @@ CREATE TABLE IF NOT EXISTS alloys (
 
 CREATE INDEX IF NOT EXISTS idx_alloys_base_element ON alloys(base_element);
 
+CREATE TABLE IF NOT EXISTS radioisotopes (
+  id TEXT PRIMARY KEY,
+  symbol TEXT NOT NULL,
+  atomic_number INTEGER NOT NULL,
+  mass_number INTEGER NOT NULL,
+  name_fr TEXT NOT NULL,
+  half_life_seconds REAL NOT NULL,
+  half_life_display TEXT NOT NULL,
+  decay_mode TEXT NOT NULL,
+  has_gamma INTEGER NOT NULL DEFAULT 0,
+  daughter_symbol TEXT NOT NULL,
+  daughter_z INTEGER NOT NULL,
+  daughter_a INTEGER NOT NULL,
+  energy_mev REAL,
+  category_fr TEXT NOT NULL,
+  uses_fr TEXT NOT NULL DEFAULT '',
+  decay_chain_json TEXT NOT NULL DEFAULT '[]'
+);
+
+CREATE INDEX IF NOT EXISTS idx_radioisotopes_z ON radioisotopes(atomic_number);
+
+CREATE TABLE IF NOT EXISTS crystals (
+  id TEXT PRIMARY KEY,
+  name_fr TEXT NOT NULL,
+  formula TEXT NOT NULL,
+  display_formula TEXT NOT NULL,
+  system_fr TEXT NOT NULL,
+  lattice_type TEXT NOT NULL,
+  lattice_label_fr TEXT NOT NULL,
+  bond_type_fr TEXT NOT NULL,
+  a_pm REAL NOT NULL,
+  b_pm REAL,
+  c_pm REAL,
+  alpha_deg REAL,
+  beta_deg REAL,
+  gamma_deg REAL,
+  molar_mass_g_per_mol REAL NOT NULL,
+  formula_units_z INTEGER NOT NULL,
+  coordination_label TEXT NOT NULL,
+  packing_efficiency_pct REAL NOT NULL,
+  density_g_per_cm3 REAL NOT NULL,
+  melting_point_c REAL,
+  mohs_hardness REAL,
+  color_hex TEXT NOT NULL,
+  tangency_formula TEXT NOT NULL,
+  multiplicity_breakdown_fr TEXT NOT NULL,
+  description_fr TEXT NOT NULL DEFAULT '',
+  uses_fr TEXT NOT NULL DEFAULT '',
+  species_json TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS workspace_state (
   id TEXT PRIMARY KEY,
   payload_json TEXT NOT NULL,

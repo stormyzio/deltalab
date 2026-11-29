@@ -1317,5 +1317,210 @@ export const MOLECULES_SEED: SpeciesSeed[] = [
       "soluble": false,
       "solubilityGPerL": 0
     }
+  },
+  {
+    "id": "so3",
+    "formula": "SO3",
+    "displayFormula": "SO₃",
+    "nameFr": "Trioxyde de soufre",
+    "iupacName": "sulfur trioxide",
+    "casNumber": "7446-11-9",
+    "pubchemCid": 24682,
+    "kind": "molecule",
+    "standardState": "liquid",
+    "meltingPointC": 16.9,
+    "boilingPointC": 44.9,
+    "densityGPerCm3": 1.92,
+    "appearanceFr": "Liquide ou gaz incolore très fumant à l’air humide",
+    "colorHex": "#fde047",
+    "composition": { "S": 1, "O": 3 },
+    "families": ["Inorganique"],
+    "popularity": 11046,
+    "ghsPictograms": ["GHS05", "GHS06"],
+    "ghsSignalWord": "Danger",
+    "usesFr": "Anhydre sulfurique : réagit violemment avec l’eau pour former l’acide sulfurique H₂SO₄.",
+    "aqueous": { "soluble": false, "solubilityGPerL": 0 },
+    "lewis": {
+      "atoms": [
+        { "id": "s1", "symbol": "S", "x": 0, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "o1", "symbol": "O", "x": 0, "y": -56, "lonePairs": 2, "charge": 0 },
+        { "id": "o2", "symbol": "O", "x": -48, "y": 28, "lonePairs": 2, "charge": 0 },
+        { "id": "o3", "symbol": "O", "x": 48, "y": 28, "lonePairs": 2, "charge": 0 }
+      ],
+      "bonds": [
+        { "from": "s1", "to": "o1", "order": 2 },
+        { "from": "s1", "to": "o2", "order": 2 },
+        { "from": "s1", "to": "o3", "order": 2 }
+      ]
+    }
+  },
+  {
+    "id": "pcl3",
+    "formula": "PCl3",
+    "displayFormula": "PCl₃",
+    "nameFr": "Trichlorure de phosphore",
+    "iupacName": "trichlorophosphane",
+    "casNumber": "7719-12-2",
+    "pubchemCid": 24387,
+    "kind": "molecule",
+    "standardState": "liquid",
+    "meltingPointC": -93.6,
+    "boilingPointC": 76.1,
+    "densityGPerCm3": 1.57,
+    "appearanceFr": "Liquide incolore à odeur piquante fumant à l’humidité",
+    "colorHex": "#e4e4e7",
+    "composition": { "P": 1, "Cl": 3 },
+    "families": ["Inorganique"],
+    "popularity": 11022,
+    "ghsPictograms": ["GHS05", "GHS06", "GHS08"],
+    "ghsSignalWord": "Danger",
+    "usesFr": "Molécule modèle VSEPR AX₃E (pyramide trigonale) et réactif de chloration organique.",
+    "aqueous": { "soluble": false, "solubilityGPerL": 0 },
+    "lewis": {
+      "atoms": [
+        { "id": "p1", "symbol": "P", "x": 0, "y": 0, "lonePairs": 1, "charge": 0 },
+        { "id": "cl1", "symbol": "Cl", "x": 0, "y": -58, "lonePairs": 3, "charge": 0 },
+        { "id": "cl2", "symbol": "Cl", "x": -52, "y": 32, "lonePairs": 3, "charge": 0 },
+        { "id": "cl3", "symbol": "Cl", "x": 52, "y": 32, "lonePairs": 3, "charge": 0 }
+      ],
+      "bonds": [
+        { "from": "p1", "to": "cl1", "order": 1 },
+        { "from": "p1", "to": "cl2", "order": 1 },
+        { "from": "p1", "to": "cl3", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "sf6",
+    "formula": "SF6",
+    "displayFormula": "SF₆",
+    "nameFr": "Hexafluorure de soufre",
+    "iupacName": "hexafluoro-lambda6-sulfane",
+    "casNumber": "2551-62-4",
+    "pubchemCid": 17358,
+    "kind": "molecule",
+    "standardState": "gas",
+    "meltingPointC": -50.8,
+    "boilingPointC": -63.8,
+    "thermalNote": "sublimes",
+    "densityGPerCm3": 0.00617,
+    "appearanceFr": "Gaz incolore, inodore, inerte et 5 fois plus dense que l’air",
+    "colorHex": "#e4e4e7",
+    "composition": { "S": 1, "F": 6 },
+    "families": ["Inorganique"],
+    "popularity": 11052,
+    "ghsPictograms": ["GHS04"],
+    "ghsSignalWord": "Attention",
+    "usesFr": "Molécule modèle VSEPR AX₆ octaédrique apolaire ; isolant diélectrique haute tension.",
+    "aqueous": { "soluble": false, "solubilityGPerL": 0.03 },
+    "lewis": {
+      "atoms": [
+        { "id": "s1", "symbol": "S", "x": 0, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "f1", "symbol": "F", "x": 0, "y": -60, "lonePairs": 3, "charge": 0 },
+        { "id": "f2", "symbol": "F", "x": 0, "y": 60, "lonePairs": 3, "charge": 0 },
+        { "id": "f3", "symbol": "F", "x": -56, "y": -28, "lonePairs": 3, "charge": 0 },
+        { "id": "f4", "symbol": "F", "x": 56, "y": -28, "lonePairs": 3, "charge": 0 },
+        { "id": "f5", "symbol": "F", "x": -56, "y": 28, "lonePairs": 3, "charge": 0 },
+        { "id": "f6", "symbol": "F", "x": 56, "y": 28, "lonePairs": 3, "charge": 0 }
+      ],
+      "bonds": [
+        { "from": "s1", "to": "f1", "order": 1 },
+        { "from": "s1", "to": "f2", "order": 1 },
+        { "from": "s1", "to": "f3", "order": 1 },
+        { "from": "s1", "to": "f4", "order": 1 },
+        { "from": "s1", "to": "f5", "order": 1 },
+        { "from": "s1", "to": "f6", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "bf3",
+    "formula": "BF3",
+    "displayFormula": "BF₃",
+    "nameFr": "Trifluorure de bore",
+    "iupacName": "trifluoroborane",
+    "casNumber": "7637-07-2",
+    "pubchemCid": 6356,
+    "kind": "molecule",
+    "standardState": "gas",
+    "meltingPointC": -126.8,
+    "boilingPointC": -100.3,
+    "densityGPerCm3": 0.00276,
+    "appearanceFr": "Gaz incolore fumant à l’air humide",
+    "colorHex": "#e4e4e7",
+    "composition": { "B": 1, "F": 3 },
+    "families": ["Inorganique"],
+    "popularity": 11038,
+    "ghsPictograms": ["GHS04", "GHS05", "GHS06", "GHS08"],
+    "ghsSignalWord": "Danger",
+    "usesFr": "Acide de Lewis modèle et géométrie VSEPR AX₃ plane trigonale (120°, apolaire).",
+    "aqueous": { "soluble": false, "solubilityGPerL": 0 },
+    "lewis": {
+      "atoms": [
+        { "id": "b1", "symbol": "B", "x": 0, "y": 0, "lonePairs": 0, "charge": 0 },
+        { "id": "f1", "symbol": "F", "x": 0, "y": -56, "lonePairs": 3, "charge": 0 },
+        { "id": "f2", "symbol": "F", "x": -48, "y": 28, "lonePairs": 3, "charge": 0 },
+        { "id": "f3", "symbol": "F", "x": 48, "y": 28, "lonePairs": 3, "charge": 0 }
+      ],
+      "bonds": [
+        { "from": "b1", "to": "f1", "order": 1 },
+        { "from": "b1", "to": "f2", "order": 1 },
+        { "from": "b1", "to": "f3", "order": 1 }
+      ]
+    }
+  },
+  {
+    "id": "tio2",
+    "formula": "TiO2",
+    "displayFormula": "TiO₂",
+    "nameFr": "Dioxyde de titane (rutile)",
+    "iupacName": "titanium dioxide",
+    "casNumber": "13463-67-7",
+    "pubchemCid": 26042,
+    "kind": "ionic_compound",
+    "standardState": "solid",
+    "meltingPointC": 1843,
+    "boilingPointC": 2972,
+    "densityGPerCm3": 4.25,
+    "appearanceFr": "Poudre blanche extrêmement opaque à fort indice de réfraction",
+    "colorHex": "#fafafa",
+    "composition": { "Ti": 1, "O": 2 },
+    "families": ["Inorganique"],
+    "popularity": 11070,
+    "usesFr": "Pigment blanc (peintures, papiers), filtres UV minéraux et photocatalyse.",
+    "aqueous": { "soluble": false, "solubilityGPerL": 0 },
+    "ionicUnits": [
+      { "symbol": "Ti", "charge": 4, "count": 1 },
+      { "symbol": "O", "charge": -2, "count": 2 }
+    ]
+  },
+  {
+    "id": "fes2",
+    "formula": "FeS2",
+    "displayFormula": "FeS₂",
+    "nameFr": "Disulfure de fer(II) (pyrite)",
+    "iupacName": "iron disulfide",
+    "casNumber": "12068-85-8",
+    "kind": "ionic_compound",
+    "standardState": "solid",
+    "meltingPointC": 1177,
+    "densityGPerCm3": 5.01,
+    "appearanceFr": "Cristaux cubiques jaune laiton à éclat métallique (« or des fous »)",
+    "colorHex": "#eab308",
+    "composition": { "Fe": 1, "S": 2 },
+    "families": ["Composé ionique"],
+    "popularity": 11045,
+    "usesFr": "Source industrielle historique de soufre (SO₂ / H₂SO₄) et minerai de référence.",
+    "aqueous": { "soluble": false, "solubilityGPerL": 0 },
+    "lewis": {
+      "ionic": true,
+      "totalCharge": 0,
+      "atoms": [
+        { "id": "fe1", "symbol": "Fe", "x": -56, "y": 0, "lonePairs": 0, "charge": 2 },
+        { "id": "s1", "symbol": "S", "x": 14, "y": 0, "lonePairs": 3, "charge": -1 },
+        { "id": "s2", "symbol": "S", "x": 72, "y": 0, "lonePairs": 3, "charge": -1 }
+      ],
+      "bonds": [{ "from": "s1", "to": "s2", "order": 1 }]
+    }
   }
 ]

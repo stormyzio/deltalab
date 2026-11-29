@@ -49,6 +49,7 @@ export type VesselType =
   | 'pipette'
   | 'burette'
   | 'round_bottom_flask'
+  | 'separatory_funnel'
 
 export type ElementBlock = 's' | 'p' | 'd' | 'f'
 
@@ -280,6 +281,15 @@ export interface SoluteSummaryItem {
   isImmiscibleLiquid?: boolean
 }
 
+export interface ExtractedSoluteItem {
+  speciesId: string
+  displayFormula: string
+  nameFr: string
+  amountMol: number
+  partitionFraction: number
+  colorHex: string | null
+}
+
 export interface ImmisciblePhaseInfo {
   speciesIds: string[]
   formula: string
@@ -289,6 +299,7 @@ export interface ImmisciblePhaseInfo {
   position: 'top' | 'bottom'
   colorHex: string
   opacity: number
+  extractedSolutes?: ExtractedSoluteItem[]
 }
 
 export interface FilteredSolidItem {
@@ -491,9 +502,104 @@ export interface CatalogSummary {
   vesselsCount: number
   reactionsCount: number
   alloysCount?: number
+  crystalsCount?: number
+  radioisotopesCount?: number
   redoxCouplesCount?: number
   solubilityProductsCount?: number
   acidBaseCouplesCount?: number
+}
+
+export type DecayMode = 'alpha' | 'beta_minus' | 'beta_plus' | 'electron_capture'
+
+export interface DecayChainStep {
+  symbol: string
+  atomicNumber: number
+  massNumber: number
+  decayMode: DecayMode | 'stable'
+  halfLifeDisplay?: string
+}
+
+export interface RadioisotopeRecord {
+  id: string
+  symbol: string
+  atomicNumber: number
+  massNumber: number
+  nameFr: string
+  halfLifeSeconds: number
+  halfLifeDisplay: string
+  decayMode: DecayMode
+  hasGamma: boolean
+  daughterSymbol: string
+  daughterZ: number
+  daughterA: number
+  energyMeV: number | null
+  categoryFr: 'Datation' | 'Médecine' | 'Énergie' | 'Naturel' | 'Synthétique'
+  usesFr: string
+  decayChain: DecayChainStep[]
+}
+
+export type CrystalSystemFr =
+  | 'Cubique'
+  | 'Hexagonal'
+  | 'Trigonal'
+  | 'Tétragonal'
+  | 'Orthorhombique'
+  | 'Monoclinique'
+
+export type CrystalLatticeType =
+  | 'sc'
+  | 'bcc'
+  | 'fcc'
+  | 'nacl'
+  | 'cscl'
+  | 'diamond'
+  | 'zincblende'
+  | 'fluorite'
+  | 'rutile'
+  | 'perovskite'
+  | 'pyrite'
+  | 'wurtzite'
+  | 'hcp'
+  | 'graphite'
+  | 'calcite'
+  | 'ice'
+
+export interface CrystalSpeciesSite {
+  symbol: string
+  label: string
+  radiusPm: number
+  colorHex: string
+  charge?: number
+}
+
+export interface CrystalRecord {
+  id: string
+  nameFr: string
+  formula: string
+  displayFormula: string
+  systemFr: CrystalSystemFr
+  latticeType: CrystalLatticeType
+  latticeLabelFr: string
+  bondTypeFr: 'Métallique' | 'Ionique' | 'Covalent'
+  aPm: number
+  bPm?: number | null
+  cPm: number | null
+  alphaDeg?: number | null
+  betaDeg?: number | null
+  gammaDeg?: number | null
+  molarMassGPerMol: number
+  formulaUnitsZ: number
+  coordinationLabel: string
+  packingEfficiencyPct: number
+  densityGPerCm3: number
+  meltingPointC: number | null
+  mohsHardness: number | null
+  colorHex: string
+  tangencyFormula: string
+  multiplicityBreakdownFr: string
+  descriptionFr: string
+  usesFr: string
+  species: CrystalSpeciesSite[]
 }
 
 export interface AlloyComponentSpec {
@@ -650,6 +756,8 @@ export interface FullCatalogResponse {
   reactions: CatalogReactionRecord[]
   vessels: VesselRecord[]
   alloys: AlloyRecord[]
+  crystals: CrystalRecord[]
+  radioisotopes: RadioisotopeRecord[]
 }
 
 export interface SolidComponent {

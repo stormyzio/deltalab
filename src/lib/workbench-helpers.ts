@@ -15,9 +15,11 @@ export function parseViewFromHash(hash: string): AppView {
   if (hash === '#reactions') return 'reactions'
   if (hash === '#verrerie') return 'vessels'
   if (hash === '#alliages') return 'alloys'
+  if (hash === '#cristaux') return 'crystals'
   if (hash === '#lewis') return 'lewis'
   if (hash === '#equations') return 'equations'
   if (hash === '#tableau') return 'periodic'
+  if (hash === '#radioactivite') return 'radioactivity'
   return 'workbench'
 }
 

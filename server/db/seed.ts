@@ -14,6 +14,8 @@ import {
   resolveSpeciesLewis,
 } from '../data/lewis.ts'
 import { CURATED_REACTIONS, loadReactionConstants } from '../data/reactions/index.ts'
+import { CRYSTALS_SEED } from '../data/crystals.ts'
+import { RADIOISOTOPES_SEED } from '../data/radioisotopes.ts'
 import { SPECIES_SEED } from '../data/species/index.ts'
 import { buildMonatomicIonSeeds } from '../data/species/monatomic-ions.ts'
 import {
@@ -29,6 +31,7 @@ export const REACTION_CONSTANTS_PATH = path.resolve(
   '../data/reactions/constants.json',
 )
 export const ALLOYS_PATH = path.resolve(__dirname, '../data/alloys.json')
+const DATA_DIR = path.resolve(__dirname, '../data')
 
 export const ATOMIC_MASS_BY_SYMBOL = new Map(
   ELEMENTS_SEED.map((e) => [e.symbol, e.atomicMass]),
@@ -75,8 +78,30 @@ function fileSig(filePath: string): string {
   }
 }
 
+function collectDataSigs(): string {
+  const paths = [
+    path.join(DATA_DIR, 'crystals.ts'),
+    path.join(DATA_DIR, 'radioisotopes.ts'),
+    path.join(DATA_DIR, 'lewis.ts'),
+    path.join(DATA_DIR, 'elements.ts'),
+    path.join(DATA_DIR, 'vessels.ts'),
+    path.join(DATA_DIR, 'reactions', 'curated-reactions.ts'),
+    REACTION_CONSTANTS_PATH,
+    ALLOYS_PATH,
+  ]
+  const speciesDir = path.join(DATA_DIR, 'species')
+  try {
+    for (const file of fs.readdirSync(speciesDir).sort()) {
+      if (file.endsWith('.ts')) paths.push(path.join(speciesDir, file))
+    }
+  } catch {
+    // ignore
+  }
+  return paths.map((p) => fileSig(p)).join(';')
+}
+
 function computeSeedVersion(): string {
-  return `v26-clean|el:${ELEMENTS_SEED.length}|sp:${SPECIES_SEED.length}|vessels:${VESSELS_SEED.length}|rxn:${CURATED_REACTIONS.length}|rc:${fileSig(REACTION_CONSTANTS_PATH)}|alloys:${fileSig(ALLOYS_PATH)}`
+  return `v28-auto|el:${ELEMENTS_SEED.length}|sp:${SPECIES_SEED.length}|vessels:${VESSELS_SEED.length}|rxn:${CURATED_REACTIONS.length}|radio:${RADIOISOTOPES_SEED.length}|crystals:${CRYSTALS_SEED.length}|sigs:${collectDataSigs()}`
 }
 
 export function seedDatabase(db: DatabaseSync): void {
@@ -187,10 +212,18 @@ export function seedDatabase(db: DatabaseSync): void {
     for (const arr of iupacAcidPkaBySpeciesId.values()) arr.sort((a, b) => a - b)
 
     const seededIds = new Set<string>()
+    const speciesIdByFormula = new Map<string, string>()
+    const registerFormulaAliases = (id: string, formula: string, displayFormula: string) => {
+      for (const raw of [formula, displayFormula]) {
+        const key = raw.replace(/\s+/g, '')
+        if (key && !speciesIdByFormula.has(key)) speciesIdByFormula.set(key, id)
+      }
+    }
 
     // Layer 1A: Curated core species + polyatomic ions
     for (const sp of SPECIES_SEED) {
       seededIds.add(sp.id)
+      registerFormulaAliases(sp.id, sp.formula, sp.displayFormula)
       const ionCharge = sp.charge ?? 0
       const atomSignature = buildCompositionKey(sp.composition)
       const isMergeable = sp.mergeable ?? sp.kind !== 'ion'
@@ -203,7 +236,8 @@ export function seedDatabase(db: DatabaseSync): void {
 
       const computedMass =
         computeMolarMassFromComposition(sp.composition, ATOMIC_MASS_BY_SYMBOL) ||
-        sp.molarMass
+        sp.molarMass ||
+        0
       const aq = sp.aqueous
       const soluble = aq?.soluble ?? false
       const dissolutionType =
@@ -263,6 +297,7 @@ export function seedDatabase(db: DatabaseSync): void {
       const solidId = getSolidSpeciesIdForElement(el.symbol)
       if (seededIds.has(solidId)) continue
       seededIds.add(solidId)
+      registerFormulaAliases(solidId, el.symbol, el.symbol)
 
       const isMetal =
         el.category !== 'nonmetal' &&
@@ -333,6 +368,7 @@ export function seedDatabase(db: DatabaseSync): void {
     for (const ion of generatedMonatomicIons) {
       if (seededIds.has(ion.id)) continue
       seededIds.add(ion.id)
+      registerFormulaAliases(ion.id, ion.formula, ion.displayFormula)
       const sym = Object.keys(ion.composition)[0]
       const charge = ion.charge ?? 0
       const atomSignature = buildCompositionKey(ion.composition)
@@ -359,7 +395,7 @@ export function seedDatabase(db: DatabaseSync): void {
         ion.casNumber ?? null,
         'ion',
         charge,
-        ion.molarMass,
+        ion.molarMass ?? 0,
         'aqueous',
         null,
         null,
@@ -493,6 +529,14 @@ export function seedDatabase(db: DatabaseSync): void {
       )
     }
 
+    const resolveConstantSpeciesId = (
+      explicitId: string | null,
+      formula: string,
+    ): string | null => {
+      if (explicitId && seededIds.has(explicitId)) return explicitId
+      return speciesIdByFormula.get(formula.replace(/\s+/g, '')) ?? explicitId ?? null
+    }
+
     db.exec('DELETE FROM redox_couples')
     const insertRedox = db.prepare(`
       INSERT OR REPLACE INTO redox_couples (
@@ -501,10 +545,9 @@ export function seedDatabase(db: DatabaseSync): void {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     for (const c of reactionConstants.redoxCouples) {
-      if (
-        (c.oxSpeciesId && !seededIds.has(c.oxSpeciesId)) ||
-        (c.redSpeciesId && !seededIds.has(c.redSpeciesId))
-      ) {
+      const oxId = resolveConstantSpeciesId(c.oxSpeciesId, c.oxFormula)
+      const redId = resolveConstantSpeciesId(c.redSpeciesId, c.redFormula)
+      if ((oxId && !seededIds.has(oxId)) || (redId && !seededIds.has(redId))) {
         continue
       }
       insertRedox.run(
@@ -512,8 +555,8 @@ export function seedDatabase(db: DatabaseSync): void {
         c.coupleLabel,
         c.oxFormula,
         c.redFormula,
-        c.oxSpeciesId,
-        c.redSpeciesId,
+        oxId,
+        redId,
         c.oxStoich,
         c.redStoich,
         c.electrons,
@@ -536,22 +579,25 @@ export function seedDatabase(db: DatabaseSync): void {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     for (const k of reactionConstants.solubilityProducts) {
+      const solidId = resolveConstantSpeciesId(k.solidSpeciesId, k.solidFormula)
+      const catId = resolveConstantSpeciesId(k.cationSpeciesId, k.cationFormula)
+      const anId = resolveConstantSpeciesId(k.anionSpeciesId, k.anionFormula)
       if (
-        (k.solidSpeciesId && !seededIds.has(k.solidSpeciesId)) ||
-        (k.cationSpeciesId && !seededIds.has(k.cationSpeciesId)) ||
-        (k.anionSpeciesId && !seededIds.has(k.anionSpeciesId))
+        (solidId && !seededIds.has(solidId)) ||
+        (catId && !seededIds.has(catId)) ||
+        (anId && !seededIds.has(anId))
       ) {
         continue
       }
       insertKs.run(
         k.id,
-        k.solidSpeciesId,
+        solidId,
         k.solidFormula,
         k.solidNameFr,
-        k.cationSpeciesId,
+        catId,
         k.cationFormula,
         k.cationStoich,
-        k.anionSpeciesId,
+        anId,
         k.anionFormula,
         k.anionStoich,
         k.pKs,
@@ -569,16 +615,15 @@ export function seedDatabase(db: DatabaseSync): void {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `)
     for (const ab of reactionConstants.acidBaseCouples) {
-      if (
-        (ab.acidSpeciesId && !seededIds.has(ab.acidSpeciesId)) ||
-        (ab.baseSpeciesId && !seededIds.has(ab.baseSpeciesId))
-      ) {
+      const acidId = resolveConstantSpeciesId(ab.acidSpeciesId, ab.acidFormula)
+      const baseId = resolveConstantSpeciesId(ab.baseSpeciesId, ab.baseFormula)
+      if ((acidId && !seededIds.has(acidId)) || (baseId && !seededIds.has(baseId))) {
         continue
       }
       insertAb.run(
         ab.id,
-        ab.acidSpeciesId,
-        ab.baseSpeciesId,
+        acidId,
+        baseId,
         ab.acidFormula,
         ab.baseFormula,
         ab.acidNameFr,
@@ -605,6 +650,81 @@ export function seedDatabase(db: DatabaseSync): void {
         al.meltingPointC,
         al.colorHex,
         al.usesFr,
+      )
+    }
+
+    db.exec('DELETE FROM radioisotopes')
+    const insertRadio = db.prepare(`
+      INSERT OR REPLACE INTO radioisotopes (
+        id, symbol, atomic_number, mass_number, name_fr,
+        half_life_seconds, half_life_display, decay_mode, has_gamma,
+        daughter_symbol, daughter_z, daughter_a, energy_mev,
+        category_fr, uses_fr, decay_chain_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (const iso of RADIOISOTOPES_SEED) {
+      insertRadio.run(
+        iso.id,
+        iso.symbol,
+        iso.atomicNumber,
+        iso.massNumber,
+        iso.nameFr,
+        iso.halfLifeSeconds,
+        iso.halfLifeDisplay,
+        iso.decayMode,
+        iso.hasGamma ? 1 : 0,
+        iso.daughterSymbol,
+        iso.daughterZ,
+        iso.daughterA,
+        iso.energyMeV,
+        iso.categoryFr,
+        iso.usesFr,
+        JSON.stringify(iso.decayChain),
+      )
+    }
+
+    db.exec('DELETE FROM crystals')
+    const insertCrystal = db.prepare(`
+      INSERT OR REPLACE INTO crystals (
+        id, name_fr, formula, display_formula, system_fr,
+        lattice_type, lattice_label_fr, bond_type_fr,
+        a_pm, b_pm, c_pm, alpha_deg, beta_deg, gamma_deg,
+        molar_mass_g_per_mol, formula_units_z,
+        coordination_label, packing_efficiency_pct, density_g_per_cm3,
+        melting_point_c, mohs_hardness, color_hex,
+        tangency_formula, multiplicity_breakdown_fr,
+        description_fr, uses_fr, species_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (const cr of CRYSTALS_SEED) {
+      insertCrystal.run(
+        cr.id,
+        cr.nameFr,
+        cr.formula,
+        cr.displayFormula,
+        cr.systemFr,
+        cr.latticeType,
+        cr.latticeLabelFr,
+        cr.bondTypeFr,
+        cr.aPm,
+        cr.bPm ?? null,
+        cr.cPm,
+        cr.alphaDeg ?? null,
+        cr.betaDeg ?? null,
+        cr.gammaDeg ?? null,
+        cr.molarMassGPerMol,
+        cr.formulaUnitsZ,
+        cr.coordinationLabel,
+        cr.packingEfficiencyPct,
+        cr.densityGPerCm3,
+        cr.meltingPointC,
+        cr.mohsHardness,
+        cr.colorHex,
+        cr.tangencyFormula,
+        cr.multiplicityBreakdownFr,
+        cr.descriptionFr,
+        cr.usesFr,
+        JSON.stringify(cr.species),
       )
     }
 

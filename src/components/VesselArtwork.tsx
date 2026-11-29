@@ -190,6 +190,22 @@ const GEOMETRIES: Record<VesselType, VesselGeometry> = {
     meniscusRx: 25,
     filterSeatY: 10,
   },
+  separatory_funnel: {
+    viewBox: '0 0 80 96',
+    outlinePath:
+      'M33 8 H47 M35 8 V16 C35 20 18 26 18 40 C18 54 35 64 37.5 72 V76 L39.2 89 H40.8 L42.5 76 V72 C45 64 62 54 62 40 C62 26 45 20 45 16 V8',
+    extraOutlinePath: 'M30 75 H50 M48 72 V78',
+    innerClipPath:
+      'M36.2 12 V16.5 C36.2 20.5 19.6 26.8 19.6 40 C19.6 53 36.2 63 38.6 71 H41.4 C43.8 63 60.4 53 60.4 40 C60.4 26.8 43.8 20.5 43.8 16.5 V12 Z',
+    ticks: [],
+    glossPath: 'M24.5 34 C24 41 27 48 31 53',
+    stopperPath: 'M35 3 H45 L44 10 H36 Z',
+    liquidBottomY: 70.5,
+    liquidTopY: 22,
+    meniscusX: 40,
+    meniscusRx: 20.5,
+    filterSeatY: 8,
+  },
 }
 
 export function VesselArtwork({

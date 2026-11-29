@@ -56,6 +56,7 @@ interface InspectorPanelProps {
   onBalanceFlaskStoichiometry?: (flaskId: string) => void
   onExtractFilteredSolid?: (flaskId: string, speciesId: string) => void
   onClearFilterCake?: (flaskId: string) => void
+  onDecantFlaskPhase?: (flaskId: string, which: 'lower' | 'upper', targetFlaskId?: string) => void
   onSetFlaskIndicator: (flaskId: string, indicatorId: PhIndicatorId | null) => void
   onToggleFlaskProbe: (flaskId: string, probe: FlaskProbeType) => void
   onToggleFlaskStirrer: (flaskId: string) => void
@@ -69,8 +70,10 @@ interface InspectorPanelProps {
   onExtractSampleFromChamber: (chamberId: string) => void
   onClearChamberSample: (chamberId: string) => void
   onOpenTitration: (buretteId?: string, analyteId?: string) => void
+  onOpenDistillation?: (sourceId?: string) => void
   onOpenInCatalog: (target: CatalogJumpTarget) => void
   onOpenInLewisBuilder: (species: SpeciesRecord) => void
+  onOpenInRadioactivity?: (atomicNumber: number, isotopeId?: string) => void
   className?: string
 }
 
@@ -107,6 +110,7 @@ export function InspectorPanel({
   onBalanceFlaskStoichiometry,
   onExtractFilteredSolid,
   onClearFilterCake,
+  onDecantFlaskPhase,
   onSetFlaskIndicator,
   onToggleFlaskProbe,
   onToggleFlaskStirrer,
@@ -120,8 +124,10 @@ export function InspectorPanel({
   onExtractSampleFromChamber,
   onClearChamberSample,
   onOpenTitration,
+  onOpenDistillation,
   onOpenInCatalog,
   onOpenInLewisBuilder,
+  onOpenInRadioactivity,
   className,
 }: InspectorPanelProps) {
   const singleNode = selectedNodes.length === 1 ? selectedNodes[0] : null
@@ -182,6 +188,7 @@ export function InspectorPanel({
               catalog={catalog}
               onConvertToSolid={() => onConvertAtomToSolid(singleNode.id)}
               onOpenInCatalog={onOpenInCatalog}
+              onOpenInRadioactivity={onOpenInRadioactivity}
             />
           )}
 
@@ -226,6 +233,7 @@ export function InspectorPanel({
               otherFlasks={allFlasks.filter((f) => f.id !== singleNode.id)}
               gasCollectors={allGasCollectors}
               catalog={catalog}
+              speciesById={speciesById}
               onAddWater={(ml) => onAddWaterToFlask(singleNode.id, ml)}
               onResize={(cap) => onResizeFlask(singleNode.id, cap)}
               onSetTemperature={(t) => onSetFlaskTemperature(singleNode.id, t)}
@@ -262,6 +270,7 @@ export function InspectorPanel({
                 }
               }}
               onOpenTitration={onOpenTitration}
+              onOpenDistillation={onOpenDistillation}
               onSetSoluteAmount={(spId, mol) =>
                 onSetFlaskSoluteAmount(singleNode.id, spId, mol)
               }
@@ -273,6 +282,11 @@ export function InspectorPanel({
               }
               onClearFilterCake={
                 onClearFilterCake ? () => onClearFilterCake(singleNode.id) : undefined
+              }
+              onDecantPhase={
+                onDecantFlaskPhase
+                  ? (which, targetId) => onDecantFlaskPhase(singleNode.id, which, targetId)
+                  : undefined
               }
             />
           )}

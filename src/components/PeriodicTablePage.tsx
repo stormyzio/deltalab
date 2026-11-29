@@ -62,6 +62,7 @@ interface PeriodicTablePageProps {
   onSpawnToWorkbench: (item: ExternalDragItem) => void
   onSpawnSolidElement?: (element: ElementRecord) => void
   onJumpToSpecies: (speciesId: string) => void
+  onOpenInRadioactivity?: (atomicNumber: number, isotopeId?: string) => void
 }
 
 export const PeriodicTablePage = memo(function PeriodicTablePage({
@@ -71,6 +72,7 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
   onSpawnToWorkbench,
   onSpawnSolidElement,
   onJumpToSpecies,
+  onOpenInRadioactivity,
 }: PeriodicTablePageProps) {
   const elements = useMemo(() => catalog?.elements ?? [], [catalog])
 
@@ -645,6 +647,7 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
                     : undefined
                 }
                 onJumpToSpecies={onJumpToSpecies}
+                onOpenInRadioactivity={onOpenInRadioactivity}
               />
             </div>
           </aside>

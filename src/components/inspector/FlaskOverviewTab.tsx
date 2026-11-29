@@ -19,7 +19,7 @@ import {
 } from '@/lib/chemistry-ui'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { ChemFormula, ChemVar, StateTag, Sup } from '@/components/ui/chem-text'
+import { ChemFormula, ChemVar, StateTag, Sub } from '@/components/ui/chem-text'
 import {
   CONC_MASS_UNITS,
   CONC_MOL_UNITS,
@@ -334,6 +334,7 @@ function EditableSoluteRow({
 
 export function FlaskOverviewTab({
   node,
+  otherFlasks = [],
   catalog,
   hasContent,
   remainingMl,
@@ -355,9 +356,11 @@ export function FlaskOverviewTab({
   onSetWaterVolume,
   onExtractFilteredSolid,
   onClearFilterCake,
+  onDecantPhase,
   onOpenInCatalog,
 }: {
   node: CanvasFlaskNode
+  otherFlasks?: CanvasFlaskNode[]
   catalog: FullCatalogResponse | null
   hasContent: boolean
   remainingMl: number
@@ -379,10 +382,12 @@ export function FlaskOverviewTab({
   onSetWaterVolume: (volumeMl: number) => void
   onExtractFilteredSolid?: (speciesId: string) => void
   onClearFilterCake?: () => void
+  onDecantPhase?: (which: 'lower' | 'upper', targetFlaskId?: string) => void
   onOpenInCatalog: (target: CatalogJumpTarget) => void
 }) {
   const { vessel, solution } = node
   const [liveWaterMl, setLiveWaterMl] = useState<number | null>(null)
+  const [decantTargetId, setDecantTargetId] = useState<string>('')
   const waterTimerRef = useRef<number | null>(null)
   const pendingWaterRef = useRef<number | null>(null)
 
@@ -685,38 +690,139 @@ export function FlaskOverviewTab({
             </div>
           )}
 
-          {/* Two-phase immiscible liquid */}
+          {/* Two-phase immiscible liquid + liquid-liquid extraction & decanting */}
           {solution.immisciblePhase && (
-            <div className="space-y-0.5">
+            <div className="space-y-2 border-b border-border/40 pb-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/80">
-                  2<Sup>e</Sup> phase liquide
+                  Décantation · 2 phases
                 </span>
                 <span className="text-[10px] tabular-nums text-muted-foreground">
-                  d = {formatFrNumber(solution.immisciblePhase.densityGPerCm3, 2)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 py-1.5 text-[11px]">
-                <span className="flex items-center gap-1.5 font-medium text-foreground">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: solution.immisciblePhase.colorHex }}
-                  />
-                  <ChemFormula value={solution.immisciblePhase.formula} state="l" />
-                </span>
-                <span className="text-[10.5px] tabular-nums text-muted-foreground">
                   {solution.immisciblePhase.position === 'top' ? (
                     <>
-                      au-dessus de <ChemFormula value="H2O" />
+                      d<Sub>org</Sub> = {formatFrNumber(solution.immisciblePhase.densityGPerCm3, 2)}{' '}
+                      &lt; d<Sub>aq</Sub>
                     </>
                   ) : (
                     <>
-                      sous <ChemFormula value="H2O" />
+                      d<Sub>org</Sub> = {formatFrNumber(solution.immisciblePhase.densityGPerCm3, 2)}{' '}
+                      &gt; d<Sub>aq</Sub>
                     </>
-                  )}{' '}
-                  · {formatVolumeMl(solution.immisciblePhase.volumeMl)}
+                  )}
                 </span>
               </div>
+
+              <div className="divide-y divide-border/35 text-[11px]">
+                {(() => {
+                  const orgPhaseRow = (
+                    <div key="org" className="flex items-center justify-between gap-2 py-1">
+                      <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full border border-white/15"
+                          style={{ backgroundColor: solution.immisciblePhase!.colorHex }}
+                        />
+                        <ChemFormula value={solution.immisciblePhase!.formula} state="l" />
+                        <span className="truncate text-[10px] font-normal text-muted-foreground">
+                          ({solution.immisciblePhase!.position === 'top' ? 'sup.' : 'inf.'})
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
+                        {formatVolumeMl(solution.immisciblePhase!.volumeMl)} · d{' '}
+                        {formatFrNumber(solution.immisciblePhase!.densityGPerCm3, 2)}
+                      </span>
+                    </div>
+                  )
+                  const aqPhaseRow = (
+                    <div key="aq" className="flex items-center justify-between gap-2 py-1">
+                      <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full border border-white/15"
+                          style={{ backgroundColor: projected.liquidColorHex ?? '#bae6fd' }}
+                        />
+                        <span>Phase aqueuse</span>
+                        <span className="truncate text-[10px] font-normal text-muted-foreground">
+                          ({solution.immisciblePhase!.position === 'top' ? 'inf.' : 'sup.'})
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
+                        {formatVolumeMl(solution.waterVolumeMl)} · d 1,00
+                      </span>
+                    </div>
+                  )
+                  return solution.immisciblePhase!.position === 'top'
+                    ? [orgPhaseRow, aqPhaseRow]
+                    : [aqPhaseRow, orgPhaseRow]
+                })()}
+              </div>
+
+              {solution.immisciblePhase.extractedSolutes &&
+                solution.immisciblePhase.extractedSolutes.length > 0 && (
+                  <div className="space-y-0.5 text-[10.5px]">
+                    {solution.immisciblePhase.extractedSolutes.map((ext) => (
+                      <div
+                        key={ext.speciesId}
+                        className="flex items-center justify-between gap-2 text-zinc-300"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          {ext.colorHex && (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: ext.colorHex }}
+                            />
+                          )}
+                          <span>
+                            Extrait en org. : <ChemFormula value={ext.displayFormula} />
+                          </span>
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {Math.round(ext.partitionFraction * 100)} % · {formatMol(ext.amountMol)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              {solution.hasWater && onDecantPhase && (
+                <div className="space-y-1.5 pt-1">
+                  {otherFlasks.length > 0 && (
+                    <select
+                      value={decantTargetId}
+                      onChange={(e) => setDecantTargetId(e.target.value)}
+                      aria-label="Récipient de soutirage"
+                      className="h-6 w-full rounded border border-border bg-card px-2 text-[10.5px] text-foreground focus-visible:outline-none"
+                    >
+                      <option value="">Soutirer vers : nouveau bécher</option>
+                      {otherFlasks.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          Vers : {f.customLabel || f.vessel.nameFr} (
+                          {formatVolumeMl(
+                            Math.max(0, f.vessel.capacityMl - f.solution.totalVolumeMl),
+                          )}{' '}
+                          libres)
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onDecantPhase('lower', decantTargetId || undefined)}
+                      className="h-7 text-[10.5px]"
+                    >
+                      Soutirer phase inf.
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onDecantPhase('upper', decantTargetId || undefined)}
+                      className="h-7 text-[10.5px] text-zinc-200 hover:bg-accent"
+                    >
+                      Récupérer phase sup.
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

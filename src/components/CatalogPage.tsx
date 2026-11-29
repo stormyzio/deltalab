@@ -27,6 +27,11 @@ import {
   AlloysCatalogTable,
 } from '@/components/catalog/AlloysCatalogView'
 import {
+  CrystalDetail,
+  CrystalInspectorWorkspace,
+  CrystalsCatalogTable,
+} from '@/components/catalog/CrystalsCatalogView'
+import {
   NamedReactionsTable,
   ReactionConstantsTables,
   SolutionsCatalogTable,
@@ -109,9 +114,20 @@ export const CatalogPage = memo(function CatalogPage({
   >('all')
   const [reactionSubTab, setReactionSubTab] = useState<ReactionSubTab>('named')
   const [alloyFamilyFilter, setAlloyFamilyFilter] = useState<string>('all')
+  const [crystalBondFilter, setCrystalBondFilter] = useState<
+    'all' | 'Métallique' | 'Ionique' | 'Covalent'
+  >('all')
+  const [crystalSystemFilter, setCrystalSystemFilter] = useState<string>('all')
+  const [inspectedCrystalId, setInspectedCrystalId] = useState<string | null>(null)
   const [reactionConstants, setReactionConstants] =
     useState<ReactionConstantsResponse | null>(null)
   const [visibleSpeciesCount, setVisibleSpeciesCount] = useState(120)
+
+  useEffect(() => {
+    if (section !== 'crystals' && inspectedCrystalId !== null) {
+      setInspectedCrystalId(null)
+    }
+  }, [section, inspectedCrystalId])
 
   const elementsBySymbol = useMemo(() => {
     const map = new Map<string, ElementRecord>()
@@ -141,6 +157,7 @@ export const CatalogPage = memo(function CatalogPage({
     reactions: { key: 'name', dir: 'asc' },
     vessels: { key: 'name', dir: 'asc' },
     alloys: { key: 'default', dir: 'asc' },
+    crystals: { key: 'default', dir: 'asc' },
   })
   const [selectedBySection, setSelectedBySection] = useState<
     Record<CatalogSection, string | null>
@@ -152,6 +169,7 @@ export const CatalogPage = memo(function CatalogPage({
       reactions: initialSec === 'reactions' ? (jumpTarget?.id ?? null) : null,
       vessels: initialSec === 'vessels' ? (jumpTarget?.id ?? null) : null,
       alloys: initialSec === 'alloys' ? (jumpTarget?.id ?? null) : null,
+      crystals: initialSec === 'crystals' ? (jumpTarget?.id ?? null) : null,
     }
   })
 
@@ -426,6 +444,43 @@ export const CatalogPage = memo(function CatalogPage({
     })
   }, [alloyFamilyFilter, catalog, elementsBySymbol, q, qCompact, sortDir, sortKey])
 
+  const crystalSystems = useMemo(() => {
+    const order = ['Cubique', 'Hexagonal', 'Trigonal', 'Tétragonal', 'Orthorhombique', 'Monoclinique']
+    const present = new Set((catalog?.crystals ?? []).map((c) => c.systemFr))
+    return [...present].sort((a, b) => {
+      const ia = order.indexOf(a)
+      const ib = order.indexOf(b)
+      if (ia !== -1 && ib !== -1) return ia - ib
+      return a.localeCompare(b, 'fr')
+    })
+  }, [catalog])
+
+  const filteredCrystals = useMemo(() => {
+    if (!catalog) return []
+    const rows = (catalog.crystals ?? []).filter((cr) => {
+      if (crystalBondFilter !== 'all' && cr.bondTypeFr !== crystalBondFilter) return false
+      if (crystalSystemFilter !== 'all' && cr.systemFr !== crystalSystemFilter) return false
+      if (!q) return true
+      return (
+        normalizeChemSearch(cr.nameFr).includes(q) ||
+        normalizeFormulaSearch(cr.formula).includes(qCompact) ||
+        normalizeFormulaSearch(cr.displayFormula).includes(qCompact) ||
+        normalizeChemSearch(cr.latticeLabelFr).includes(q) ||
+        normalizeChemSearch(cr.descriptionFr).includes(q)
+      )
+    })
+    if (sortKey === 'default') return rows
+    const mult = sortDir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      if (sortKey === 'lattice') return a.latticeLabelFr.localeCompare(b.latticeLabelFr, 'fr') * mult
+      if (sortKey === 'aPm') return (a.aPm - b.aPm) * mult
+      if (sortKey === 'z') return (a.formulaUnitsZ - b.formulaUnitsZ) * mult
+      if (sortKey === 'packing') return (a.packingEfficiencyPct - b.packingEfficiencyPct) * mult
+      if (sortKey === 'density') return (a.densityGPerCm3 - b.densityGPerCm3) * mult
+      return a.nameFr.localeCompare(b.nameFr, 'fr') * mult
+    })
+  }, [catalog, crystalBondFilter, crystalSystemFilter, q, qCompact, sortDir, sortKey])
+
   const displayedSpecies = useMemo(
     () => filteredSpecies.slice(0, visibleSpeciesCount),
     [filteredSpecies, visibleSpeciesCount],
@@ -451,6 +506,14 @@ export const CatalogPage = memo(function CatalogPage({
     section === 'alloys'
       ? (filteredAlloys.find((a) => a.id === selectedId) ?? filteredAlloys[0] ?? null)
       : null
+  const selectedCrystal =
+    section === 'crystals'
+      ? (filteredCrystals.find((c) => c.id === selectedId) ?? filteredCrystals[0] ?? null)
+      : null
+  const inspectedCrystal =
+    section === 'crystals' && inspectedCrystalId
+      ? ((catalog?.crystals ?? []).find((c) => c.id === inspectedCrystalId) ?? null)
+      : null
 
   const activeCount =
     section === 'species'
@@ -467,7 +530,9 @@ export const CatalogPage = memo(function CatalogPage({
                 : filteredAb.length
           : section === 'alloys'
             ? filteredAlloys.length
-            : filteredVessels.length
+            : section === 'crystals'
+              ? filteredCrystals.length
+              : filteredVessels.length
 
   if (!catalog) {
     return (
@@ -476,6 +541,22 @@ export const CatalogPage = memo(function CatalogPage({
           Chargement du catalogue SQLite…
         </span>
       </div>
+    )
+  }
+
+  if (inspectedCrystal) {
+    return (
+      <CrystalInspectorWorkspace
+        crystal={inspectedCrystal}
+        allCrystals={catalog.crystals ?? []}
+        elementsBySymbol={elementsBySymbol}
+        onSelectCrystal={(id) => {
+          setInspectedCrystalId(id)
+          setSelectedId(id)
+        }}
+        onClose={() => setInspectedCrystalId(null)}
+        onJumpToElement={jumpToElement}
+      />
     )
   }
 
@@ -488,7 +569,9 @@ export const CatalogPage = memo(function CatalogPage({
           ? 'Rechercher une réaction, un couple redox, pKa ou Ks…'
           : section === 'alloys'
             ? 'Rechercher un alliage, un métal (Fe, Cu, Ti…) ou un usage…'
-            : 'Rechercher une verrerie ou une capacité…'
+            : section === 'crystals'
+              ? 'Rechercher un cristal, formule (NaCl, C, Cu…), maille CFC, CC…'
+              : 'Rechercher une verrerie ou une capacité…'
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -546,6 +629,11 @@ export const CatalogPage = memo(function CatalogPage({
         alloyFamilyFilter={alloyFamilyFilter}
         onAlloyFamilyFilter={setAlloyFamilyFilter}
         alloyFamilies={alloyFamilies}
+        crystalBondFilter={crystalBondFilter}
+        onCrystalBondFilter={setCrystalBondFilter}
+        crystalSystemFilter={crystalSystemFilter}
+        onCrystalSystemFilter={setCrystalSystemFilter}
+        crystalSystems={crystalSystems}
         activeCount={activeCount}
       />
 
@@ -627,6 +715,21 @@ export const CatalogPage = memo(function CatalogPage({
             />
           )}
 
+          {section === 'crystals' && (
+            <CrystalsCatalogTable
+              crystals={filteredCrystals}
+              selectedCrystalId={selectedCrystal?.id ?? null}
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onSort={toggleSort}
+              onSelect={setSelectedId}
+              onInspectCrystal={(id) => {
+                setSelectedId(id)
+                setInspectedCrystalId(id)
+              }}
+            />
+          )}
+
           {activeCount === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <p className="text-xs font-medium text-foreground">Aucun résultat</p>
@@ -687,6 +790,14 @@ export const CatalogPage = memo(function CatalogPage({
                 elementsBySymbol={elementsBySymbol}
                 onJumpToElement={jumpToElement}
                 onSpawn={onSpawnAlloy ? () => onSpawnAlloy(selectedAlloy) : undefined}
+              />
+            )}
+
+            {selectedCrystal && (
+              <CrystalDetail
+                crystal={selectedCrystal}
+                mount3D={active && section === 'crystals' && !inspectedCrystalId}
+                onInspect={() => setInspectedCrystalId(selectedCrystal.id)}
               />
             )}
           </aside>

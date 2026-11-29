@@ -50,6 +50,10 @@ import {
   type PeriodicJumpRequest,
   PeriodicTablePage,
 } from '@/components/PeriodicTablePage'
+import {
+  type RadioactivityJumpRequest,
+  RadioactivityPage,
+} from '@/components/RadioactivityPage'
 import { ToolboxDock } from '@/components/ToolboxDock'
 import type { CatalogSection, ReactionSpawnSetup } from '@/components/catalog/CatalogShared'
 
@@ -96,7 +100,8 @@ function isCatalogSectionView(view: AppView): view is CatalogSection {
     view === 'solutions' ||
     view === 'reactions' ||
     view === 'vessels' ||
-    view === 'alloys'
+    view === 'alloys' ||
+    view === 'crystals'
   )
 }
 
@@ -109,6 +114,9 @@ export default function App() {
   const [periodicJumpTarget, setPeriodicJumpTarget] =
     useState<PeriodicJumpRequest | null>(null)
   const periodicJumpNonceRef = useRef(0)
+  const [radioactivityJumpTarget, setRadioactivityJumpTarget] =
+    useState<RadioactivityJumpRequest | null>(null)
+  const radioactivityJumpNonceRef = useRef(0)
 
   const catalog = useMemo<FullCatalogResponse | null>(() => {
     if (!serverCatalog) return null
@@ -452,13 +460,17 @@ export default function App() {
               ? '#verrerie'
               : next === 'alloys'
                 ? '#alliages'
-                : next === 'lewis'
-                ? '#lewis'
-                : next === 'equations'
-                  ? '#equations'
-                  : next === 'periodic'
-                    ? '#tableau'
-                    : ''
+                : next === 'crystals'
+                  ? '#cristaux'
+                  : next === 'lewis'
+                    ? '#lewis'
+                    : next === 'equations'
+                      ? '#equations'
+                      : next === 'periodic'
+                        ? '#tableau'
+                        : next === 'radioactivity'
+                          ? '#radioactivite'
+                          : ''
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash || window.location.pathname)
     }
@@ -622,6 +634,20 @@ export default function App() {
       setPeriodicJumpTarget({ atomicNumber, nonce: periodicJumpNonceRef.current })
       setMobilePanelOpen(false)
       handleViewChange('periodic')
+    },
+    [handleViewChange],
+  )
+
+  const handleOpenInRadioactivity = useCallback(
+    (atomicNumber: number, isotopeId?: string) => {
+      radioactivityJumpNonceRef.current += 1
+      setRadioactivityJumpTarget({
+        atomicNumber,
+        isotopeId,
+        nonce: radioactivityJumpNonceRef.current,
+      })
+      setMobilePanelOpen(false)
+      handleViewChange('radioactivity')
     },
     [handleViewChange],
   )
@@ -921,6 +947,8 @@ export default function App() {
       void flaskRxn.handleBalanceFlaskStoichiometry(id),
     onExtractFilteredSolid: flaskRxn.handleExtractFilteredSolid,
     onClearFilterCake: flaskRxn.handleClearFilterCake,
+    onDecantFlaskPhase: (id: string, which: 'lower' | 'upper', targetId?: string) =>
+      void labSim.handleDecantPhase(id, which, targetId),
     onSetFlaskIndicator: labSim.handleSetFlaskIndicator,
     onToggleFlaskProbe: labSim.handleToggleFlaskProbe,
     onToggleFlaskStirrer: labSim.handleToggleFlaskStirrer,
@@ -934,8 +962,11 @@ export default function App() {
     onExtractSampleFromChamber: labSim.handleExtractSampleFromChamber,
     onClearChamberSample: labSim.handleClearChamberSample,
     onOpenTitration: labSim.handleOpenTitration,
+    onOpenDistillation: (sourceId?: string) =>
+      void labSim.handleOpenDistillation(sourceId),
     onOpenInCatalog: handleOpenInCatalog,
     onOpenInLewisBuilder: (sp: SpeciesRecord) => void handleOpenInLewisBuilder(sp),
+    onOpenInRadioactivity: handleOpenInRadioactivity,
   }
 
   return (
@@ -962,7 +993,8 @@ export default function App() {
               visitedViews.has('solutions') ||
               visitedViews.has('reactions') ||
               visitedViews.has('vessels') ||
-              visitedViews.has('alloys')) && (
+              visitedViews.has('alloys') ||
+              visitedViews.has('crystals')) && (
               <div
                 className={
                   isCatalogSectionView(activeView)
@@ -1001,6 +1033,24 @@ export default function App() {
                   onSpawnToWorkbench={handleCatalogSpawn}
                   onSpawnSolidElement={workbench.handleSpawnSolidElement}
                   onJumpToSpecies={handleOpenSpeciesInCatalog}
+                  onOpenInRadioactivity={handleOpenInRadioactivity}
+                />
+              </div>
+            )}
+
+            {visitedViews.has('radioactivity') && (
+              <div
+                className={
+                  activeView === 'radioactivity'
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    : 'hidden'
+                }
+              >
+                <RadioactivityPage
+                  catalog={catalog}
+                  jumpTarget={radioactivityJumpTarget}
+                  active={activeView === 'radioactivity'}
+                  onOpenElementInPeriodic={handleOpenElementInPeriodic}
                 />
               </div>
             )}
@@ -1057,6 +1107,7 @@ export default function App() {
                     hydrated={hydrated}
                     nodes={nodes}
                     elementsBySymbol={elementsBySymbol}
+                    speciesMap={speciesMap}
                     alloys={alloys}
                     selectedIds={selectedIds}
                     viewport={viewport}
@@ -1129,6 +1180,7 @@ export default function App() {
                     onResetView={resetView}
                     onClearCanvas={() => {
                       labSim.setTitrationSession(null)
+                      labSim.setDistillationSession(null)
                       workbench.handleClearCanvas()
                     }}
                     savedWorkbenches={labSim.savedWorkbenches}
@@ -1163,6 +1215,19 @@ export default function App() {
                     onResetTitrationSession={() => void labSim.handleResetTitrationSession()}
                     onCloseTitration={() => labSim.setTitrationSession(null)}
                     onSetFlaskIndicator={labSim.handleSetFlaskIndicator}
+                    distillationSession={labSim.distillationSession}
+                    onOpenDistillation={(srcId, recvId, mode) =>
+                      void labSim.handleOpenDistillation(srcId, recvId, mode)
+                    }
+                    onStepDistillationMl={(ml) => void labSim.handleStepDistillationMl(ml)}
+                    onToggleDistillationRunning={labSim.handleToggleDistillationRunning}
+                    onCycleDistillationSpeed={labSim.handleCycleDistillationSpeed}
+                    onSetDistillationMode={labSim.handleSetDistillationMode}
+                    onSwapDistillationReceiver={labSim.handleSwapDistillationReceiver}
+                    onResetDistillationSession={() =>
+                      void labSim.handleResetDistillationSession()
+                    }
+                    onCloseDistillation={() => labSim.setDistillationSession(null)}
                   />
                 </main>
 

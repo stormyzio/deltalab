@@ -54,6 +54,8 @@ export function FlaskSettingsTab({
   onSetHeaterTarget,
   onLinkGasCollector,
   onOpenTitration,
+  canDistill = false,
+  onOpenDistillation,
 }: {
   node: CanvasFlaskNode
   otherFlasks: CanvasFlaskNode[]
@@ -79,6 +81,8 @@ export function FlaskSettingsTab({
   onSetHeaterTarget: (targetC: number | null) => void
   onLinkGasCollector: (collectorId: string | null) => void
   onOpenTitration: (buretteId?: string, analyteId?: string) => void
+  canDistill?: boolean
+  onOpenDistillation?: (sourceId?: string) => void
 }) {
   const { vessel, solution } = node
   const caps = vessel.availableCapacitiesMl
@@ -474,6 +478,19 @@ export function FlaskSettingsTab({
               className="h-7 w-full text-[11px]"
             >
               Ouvrir le suivi de titrage
+            </Button>
+          </div>
+        )}
+
+        {canDistill && onOpenDistillation && (
+          <div className="pt-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onOpenDistillation(node.id)}
+              className="h-7 w-full text-[11px]"
+            >
+              Ouvrir le montage de distillation
             </Button>
           </div>
         )}

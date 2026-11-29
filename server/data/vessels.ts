@@ -105,4 +105,18 @@ export const VESSELS_SEED: VesselRecord[] = [
     defaultPourStepMl: null,
     descriptionShort: '500 mL–10 L · Chauffage, reflux & synthèses grand volume',
   },
+  {
+    id: 'separatory_funnel',
+    nameFr: 'Ampoule à décanter',
+    vesselType: 'separatory_funnel',
+    capacityMl: 250,
+    availableCapacitiesMl: [100, 250, 500, 1000],
+    allowsSolution: true,
+    supportsHeating: false,
+    stopperable: true,
+    precisionLabel: 'Extraction liquide-liquide',
+    defaultPourStepMl: null,
+    descriptionShort:
+      'Sépare deux liquides non miscibles selon leur densité et extrait un soluté vers la phase organique par soutirage au robinet.',
+  },
 ]

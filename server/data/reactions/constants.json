@@ -1582,6 +1582,36 @@
       "source": "IUPAC"
     },
     {
+      "id": "ab_hcooh",
+      "acidSpeciesId": "hcooh",
+      "baseSpeciesId": "hcoo_minus",
+      "acidFormula": "HCOOH",
+      "baseFormula": "HCOO⁻",
+      "acidNameFr": "Acide méthanoïque (formique)",
+      "pKa": 3.75,
+      "source": "IUPAC"
+    },
+    {
+      "id": "ab_c6h5cooh",
+      "acidSpeciesId": "c6h5cooh",
+      "baseSpeciesId": null,
+      "acidFormula": "C₆H₅COOH",
+      "baseFormula": "C₆H₅COO⁻",
+      "acidNameFr": "Acide benzoïque",
+      "pKa": 4.2,
+      "source": "IUPAC"
+    },
+    {
+      "id": "ab_hcn",
+      "acidSpeciesId": "hcn",
+      "baseSpeciesId": "cn_minus",
+      "acidFormula": "HCN",
+      "baseFormula": "CN⁻",
+      "acidNameFr": "Acide cyanhydrique",
+      "pKa": 9.21,
+      "source": "IUPAC"
+    },
+    {
       "id": "ab_h2o",
       "acidSpeciesId": "h2o",
       "baseSpeciesId": "oh_minus",

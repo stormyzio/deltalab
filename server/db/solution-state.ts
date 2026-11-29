@@ -1,5 +1,6 @@
 import type {
   DissolvedSpeciesItem,
+  ExtractedSoluteItem,
   FlaskSolutionState,
   ImmisciblePhaseInfo,
   SoluteSummaryItem,
@@ -47,6 +48,46 @@ const OPTICAL_STRENGTH: Record<string, number> = {
   cl2: 3.0,
   no2: 4.0,
   i2: 6.0,
+}
+
+const ORGANIC_SOLVENT_IDS = new Set([
+  'c6h12',
+  'c5h12',
+  'chcl3',
+  'ccl4',
+  'c6h6',
+  'c4h10o',
+  'c4h8o2',
+  'c7h8',
+  'c6h14',
+])
+
+const APOLAR_SOLVENT_IDS = new Set([
+  'c6h12',
+  'c5h12',
+  'chcl3',
+  'ccl4',
+  'c6h6',
+  'c7h8',
+  'c6h14',
+])
+
+const LIPOPHILIC_PARTITION: Record<
+  string,
+  { kp: number; apolarColorHex: string; polarOrgColorHex: string; opticalStrength: number }
+> = {
+  i2: {
+    kp: 85,
+    apolarColorHex: '#a855f7',
+    polarOrgColorHex: '#d97706',
+    opticalStrength: 35,
+  },
+  br2: {
+    kp: 28,
+    apolarColorHex: '#ea580c',
+    polarOrgColorHex: '#f97316',
+    opticalStrength: 22,
+  },
 }
 
 export function getDefaultAmountMol(species: SpeciesRecord): number {
@@ -213,17 +254,88 @@ function computeAnhydrousState(
   let hasUndissolvedSolid = false
   const sedimentColors: Array<{ hex: string; weight: number }> = []
   const liquidColors: Array<{ hex: string; weight: number }> = []
+  const organicTintSamples: Array<{ hex: string; weight: number }> = []
+  let organicAbsorbance = 0
   const soluteSummaries: SoluteSummaryItem[] = []
   const dissolvedSpecies: DissolvedSpeciesItem[] = []
+  const organicSolvents: SpeciesRecord[] = []
+  const organicDissolvedNames: string[] = []
+
+  const loadedAnhydrous: Array<{ species: SpeciesRecord; addedMol: number }> = []
+  let organicLiquidVolMl = 0
+  let hasApolarOrganic = false
 
   for (const soluteId of soluteIds) {
     const addedMol = cleanSolutes[soluteId]
     const solute = getSpeciesById(soluteId)
     if (!solute) continue
+    loadedAnhydrous.push({ species: solute, addedMol })
+    if (
+      solute.standardState === 'liquid' &&
+      (ORGANIC_SOLVENT_IDS.has(solute.id) || !solute.canDissolveInWater)
+    ) {
+      const density = getLiquidDensity(solute) ?? 0.85
+      organicLiquidVolMl += (addedMol * solute.molarMass) / Math.max(0.4, density)
+      if (APOLAR_SOLVENT_IDS.has(solute.id)) hasApolarOrganic = true
+      organicSolvents.push(solute)
+    }
+  }
+
+  for (const { species: solute, addedMol } of loadedAnhydrous) {
     const addedMassG = addedMol * solute.molarMass
     totalMassG += addedMassG
+    const lipophilicSpec =
+      organicLiquidVolMl > 0.05 ? LIPOPHILIC_PARTITION[solute.id] : undefined
 
-    if (solute.standardState === 'solid') {
+    if (lipophilicSpec && organicLiquidVolMl > 0.05) {
+      const orgHex = hasApolarOrganic
+        ? lipophilicSpec.apolarColorHex
+        : lipophilicSpec.polarOrgColorHex
+      const concOrg = addedMol / Math.max(0.001, organicLiquidVolMl / 1000)
+      const weight = concOrg * lipophilicSpec.opticalStrength
+      organicTintSamples.push({ hex: orgHex, weight })
+      organicAbsorbance += weight
+      organicDissolvedNames.push(solute.nameFr)
+
+      soluteSummaries.push({
+        speciesId: solute.id,
+        displayFormula: solute.displayFormula,
+        nameFr: solute.nameFr,
+        molarMass: solute.molarMass,
+        standardState: solute.standardState,
+        addedMol: roundTo(addedMol, 6),
+        addedMassG: roundTo(addedMassG, 4),
+        dissolvedMol: roundTo(addedMol, 6),
+        dissolvedMassG: roundTo(addedMassG, 4),
+        undissolvedMol: 0,
+        undissolvedMassG: 0,
+        concentrationMolPerL: roundTo(concOrg, 5),
+        massConcentrationGPerL: roundTo(
+          addedMassG / Math.max(0.001, organicLiquidVolMl / 1000),
+          3,
+        ),
+        solubilityGPerL: null,
+        saturationRatio: null,
+        isSaturated: false,
+        colorHex: orgHex,
+        isImmersedSolid: false,
+      })
+      dissolvedSpecies.push({
+        speciesId: solute.id,
+        displayFormula: solute.displayFormula,
+        nameFr: solute.nameFr,
+        kind: solute.kind,
+        charge: solute.charge,
+        state: 'aqueous',
+        amountMol: roundTo(addedMol, 6),
+        concentrationMolPerL: roundTo(concOrg, 5),
+        massConcentrationGPerL: roundTo(
+          addedMassG / Math.max(0.001, organicLiquidVolMl / 1000),
+          3,
+        ),
+        colorHex: orgHex,
+      })
+    } else if (solute.standardState === 'solid') {
       hasUndissolvedSolid = true
       const density = solute.densityGPerCm3 ?? 2.5
       solidVolumeMl += addedMassG / Math.max(0.5, density)
@@ -332,7 +444,9 @@ function computeAnhydrousState(
   const totalVolumeMl = roundTo(liquidVolumeMl + solidVolumeMl, 2)
   const totalVolumeL = Math.max(0.05, totalVolumeMl / 1000)
   for (const d of dissolvedSpecies) {
-    d.concentrationMolPerL = roundTo(d.amountMol / totalVolumeL, 5)
+    if (d.concentrationMolPerL <= 0) {
+      d.concentrationMolPerL = roundTo(d.amountMol / totalVolumeL, 5)
+    }
   }
 
   const allGases =
@@ -343,16 +457,25 @@ function computeAnhydrousState(
     soluteSummaries.length > 0 && soluteSummaries.every((s) => s.isImmersedSolid)
   const formulas = soluteSummaries.map((s) => s.displayFormula)
   const labelFr =
-    soluteSummaries.length === 1
-      ? soluteSummaries[0].nameFr
-      : allGases
-        ? `Mélange gazeux (${formulas.join(' + ')})`
-        : allSolids
-          ? `Mélange solide (${formulas.join(' + ')})`
-          : `Mélange anhydre (${formulas.join(' + ')})`
+    organicDissolvedNames.length > 0 && organicSolvents.length > 0
+      ? `${organicDissolvedNames.join(' + ')} dans ${organicSolvents.map((s) => s.displayFormula).join(' + ')}`
+      : soluteSummaries.length === 1
+        ? soluteSummaries[0].nameFr
+        : allGases
+          ? `Mélange gazeux (${formulas.join(' + ')})`
+          : allSolids
+            ? `Mélange solide (${formulas.join(' + ')})`
+            : `Mélange anhydre (${formulas.join(' + ')})`
+  const organicTint = blendHexColors(organicTintSamples)
   const blendedLiq = blendHexColors(liquidColors)
-  const liquidColorHex = liquidVolumeMl > 0 ? blendedLiq ?? '#e2e8f0' : blendedLiq
-  const liquidOpacity = liquidVolumeMl > 0 ? 0.3 : blendedLiq ? 0.16 : 0
+  const liquidColorHex = organicTint ?? (liquidVolumeMl > 0 ? blendedLiq ?? '#e2e8f0' : blendedLiq)
+  const liquidOpacity = organicTint
+    ? roundTo(0.32 + 0.52 * (1 - Math.exp(-organicAbsorbance)), 3)
+    : liquidVolumeMl > 0
+      ? 0.3
+      : blendedLiq
+        ? 0.16
+        : 0
   const sedimentColorHex = hasUndissolvedSolid
     ? blendHexColors(sedimentColors) ?? '#d4d4d8'
     : null
@@ -572,17 +695,37 @@ export function computeSolutionState(
     density: number
     colorHex: string | null
   }> = []
+  const extractedSolutes: ExtractedSoluteItem[] = []
+  const orgExtractedColorSamples: Array<{ hex: string; weight: number }> = []
+  let orgAbsorbance = 0
+
+  // Pre-scan for immiscible organic liquid phases so lipophilic solutes partition cleanly
+  let previewOrgVolMl = 0
+  let previewHasApolarOrg = false
+  for (const { species: solute, addedMol } of loadedSolutes) {
+    if (solute.standardState !== 'liquid') continue
+    const massG = addedMol * solute.molarMass
+    const density = getLiquidDensity(solute) ?? 0.85
+    if (!solute.canDissolveInWater) {
+      previewOrgVolMl += massG / Math.max(0.3, density)
+      if (APOLAR_SOLVENT_IDS.has(solute.id)) previewHasApolarOrg = true
+    } else {
+      const sol = getTemperatureAdjustedSolubility(solute, temperatureC)
+      if (sol !== null && sol >= 0) {
+        const excessMassG = massG - sol * waterVolumeL
+        if (excessMassG > 1e-4) {
+          previewOrgVolMl += excessMassG / Math.max(0.3, density)
+          if (APOLAR_SOLVENT_IDS.has(solute.id)) previewHasApolarOrg = true
+        }
+      }
+    }
+  }
 
   for (const { species: solute, addedMol } of loadedSolutes) {
-    const addedMassG = addedMol * solute.molarMass
     const isImmersedSolid = !solute.canDissolveInWater && solute.standardState === 'solid'
     const isImmiscibleLiquid =
       !solute.canDissolveInWater && solute.standardState === 'liquid'
     const isInsolubleGas = !solute.canDissolveInWater && solute.standardState === 'gas'
-    let dissolvedMassG = isImmersedSolid || isInsolubleGas ? 0 : addedMassG
-    let undissolvedMassG = isImmersedSolid || isInsolubleGas ? addedMassG : 0
-    let saturationRatio: number | null = null
-    let isSaturated = false
 
     const effectiveSolubility =
       isImmersedSolid || isInsolubleGas
@@ -590,6 +733,58 @@ export function computeSolutionState(
         : isImmiscibleLiquid
           ? (getTemperatureAdjustedSolubility(solute, temperatureC) ?? 0)
           : getTemperatureAdjustedSolubility(solute, temperatureC)
+
+    // Liquid-liquid partition when an immiscible organic phase coexists with water
+    let extractedMol = 0
+    let partitionFraction = 0
+    if (previewOrgVolMl > 0.05 && !isImmiscibleLiquid && !isImmersedSolid && !isInsolubleGas) {
+      const lipoSpec = LIPOPHILIC_PARTITION[solute.id]
+      const sparinglySolubleNeutral =
+        !lipoSpec &&
+        solute.charge === 0 &&
+        solute.kind === 'molecule' &&
+        solute.standardState !== 'liquid' &&
+        effectiveSolubility !== null &&
+        effectiveSolubility > 0 &&
+        effectiveSolubility < 50
+      const kp = lipoSpec?.kp ?? (sparinglySolubleNeutral ? 12 : 0)
+      if (kp > 0) {
+        partitionFraction = Math.min(
+          0.995,
+          (kp * previewOrgVolMl) / Math.max(1e-6, cleanWaterMl + kp * previewOrgVolMl),
+        )
+        extractedMol = addedMol * partitionFraction
+        if (extractedMol > 1e-8) {
+          const orgHex = lipoSpec
+            ? previewHasApolarOrg
+              ? lipoSpec.apolarColorHex
+              : lipoSpec.polarOrgColorHex
+            : (solute.solutionColorHex ?? solute.colorHex ?? null)
+          extractedSolutes.push({
+            speciesId: solute.id,
+            displayFormula: solute.displayFormula,
+            nameFr: solute.nameFr,
+            amountMol: roundTo(extractedMol, 6),
+            partitionFraction: roundTo(partitionFraction, 4),
+            colorHex: orgHex,
+          })
+          if (orgHex) {
+            const concOrg = extractedMol / Math.max(0.001, previewOrgVolMl / 1000)
+            const weight = concOrg * (lipoSpec?.opticalStrength ?? 12)
+            orgExtractedColorSamples.push({ hex: orgHex, weight })
+            orgAbsorbance += weight
+          }
+        }
+      }
+    }
+
+    const addedMassG = addedMol * solute.molarMass
+    const aqueousAddedMol = Math.max(0, addedMol - extractedMol)
+    const aqueousAddedMassG = aqueousAddedMol * solute.molarMass
+    let dissolvedMassG = isImmersedSolid || isInsolubleGas ? 0 : aqueousAddedMassG
+    let undissolvedMassG = isImmersedSolid || isInsolubleGas ? addedMassG : 0
+    let saturationRatio: number | null = null
+    let isSaturated = false
 
     if (isImmersedSolid) {
       hasUndissolvedSolid = true
@@ -599,10 +794,10 @@ export function computeSolutionState(
       })
     } else if (!isInsolubleGas && effectiveSolubility !== null && effectiveSolubility >= 0) {
       const maxMassG = effectiveSolubility * waterVolumeL
-      if (maxMassG > 0) saturationRatio = roundTo(addedMassG / maxMassG, 4)
-      if (addedMassG > maxMassG + 1e-6) {
+      if (maxMassG > 0) saturationRatio = roundTo(aqueousAddedMassG / maxMassG, 4)
+      if (aqueousAddedMassG > maxMassG + 1e-6) {
         dissolvedMassG = maxMassG
-        undissolvedMassG = addedMassG - maxMassG
+        undissolvedMassG = aqueousAddedMassG - maxMassG
         isSaturated = !isImmiscibleLiquid
         if (solute.standardState === 'solid') {
           hasUndissolvedSolid = true
@@ -619,7 +814,7 @@ export function computeSolutionState(
             colorHex: solute.colorHex ?? null,
           })
         }
-      } else if (maxMassG > 0 && addedMassG / maxMassG >= 0.999) {
+      } else if (maxMassG > 0 && aqueousAddedMassG / maxMassG >= 0.999) {
         isSaturated = !isImmiscibleLiquid
       }
     }
@@ -782,7 +977,14 @@ export function computeSolutionState(
     const orgColorSamples = immiscibleLiquids
       .filter((item) => Boolean(item.colorHex) && !NEUTRAL_HEXES.has(item.colorHex!.toLowerCase()))
       .map((item) => ({ hex: item.colorHex!, weight: Math.max(0.01, item.volumeMl) }))
-    const customOrgColor = blendHexColors(orgColorSamples)
+    const extractedColor = blendHexColors(orgExtractedColorSamples)
+    const customOrgColor = extractedColor ?? blendHexColors(orgColorSamples)
+    const orgOpacity = extractedColor
+      ? roundTo(0.36 + 0.5 * (1 - Math.exp(-orgAbsorbance)), 3)
+      : customOrgColor
+        ? 0.56
+        : 0.38
+    const sortedExtracted = [...extractedSolutes].sort((a, b) => b.amountMol - a.amountMol)
     immisciblePhase = {
       speciesIds: immiscibleLiquids.map((item) => item.species.id),
       formula: immiscibleLiquids.map((item) => item.species.displayFormula).join(' + '),
@@ -794,7 +996,8 @@ export function computeSolutionState(
       densityGPerCm3: roundTo(weightedDensity, 2),
       position: weightedDensity < 1.0 ? 'top' : 'bottom',
       colorHex: customOrgColor ?? '#fde68a',
-      opacity: customOrgColor ? 0.56 : 0.38,
+      opacity: orgOpacity,
+      extractedSolutes: sortedExtracted.length > 0 ? sortedExtracted : undefined,
     }
   }
 

@@ -12,6 +12,7 @@
     "server": "node server/index.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "db:seed": "node server/db/reseed.ts",
     "preview": "vite preview"
   },
   "dependencies": {

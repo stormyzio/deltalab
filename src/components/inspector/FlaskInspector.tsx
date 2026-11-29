@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type {
   CanvasFlaskNode,
   CanvasGasCollectorNode,
+  CatalogSpeciesRecord,
   FlaskProbeType,
   FullCatalogResponse,
   PhIndicatorId,
@@ -12,6 +13,7 @@ import {
   formatMassG,
   formatVolumeMl,
 } from '@/lib/chemistry-ui'
+import { canDistillFlask } from '@/lib/distillation-engine'
 import { projectFlaskStateAtExtent } from '@/lib/flask-reaction-ui'
 import { cn } from '@/lib/utils'
 import { ChemText } from '@/components/ui/chem-text'
@@ -25,6 +27,7 @@ export function FlaskInspector({
   otherFlasks,
   gasCollectors,
   catalog,
+  speciesById,
   onAddWater,
   onResize,
   onSetTemperature,
@@ -42,15 +45,18 @@ export function FlaskInspector({
   onSetHeaterTarget,
   onLinkGasCollector,
   onOpenTitration,
+  onOpenDistillation,
   onSetSoluteAmount,
   onSetWaterVolume,
   onExtractFilteredSolid,
   onClearFilterCake,
+  onDecantPhase,
 }: {
   node: CanvasFlaskNode
   otherFlasks: CanvasFlaskNode[]
   gasCollectors: CanvasGasCollectorNode[]
   catalog: FullCatalogResponse | null
+  speciesById: Map<string, CatalogSpeciesRecord>
   onAddWater: (volumeMl: number) => void
   onResize: (newCapacityMl: number) => void
   onSetTemperature: (temperatureC: number) => void
@@ -68,10 +74,12 @@ export function FlaskInspector({
   onSetHeaterTarget: (targetC: number | null) => void
   onLinkGasCollector: (collectorId: string | null) => void
   onOpenTitration: (buretteId?: string, analyteId?: string) => void
+  onOpenDistillation?: (sourceId?: string) => void
   onSetSoluteAmount: (speciesId: string, amountMol: number) => void
   onSetWaterVolume: (volumeMl: number) => void
   onExtractFilteredSolid?: (speciesId: string) => void
   onClearFilterCake?: () => void
+  onDecantPhase?: (which: 'lower' | 'upper', targetFlaskId?: string) => void
 }) {
   const { vessel, solution } = node
   const filteredSolids = node.filteredSolids ?? []
@@ -314,6 +322,7 @@ export function FlaskInspector({
       {flaskTab === 'content' && (
         <FlaskOverviewTab
           node={node}
+          otherFlasks={otherFlasks}
           catalog={catalog}
           hasContent={hasContent}
           remainingMl={remainingMl}
@@ -335,6 +344,7 @@ export function FlaskInspector({
           onSetWaterVolume={onSetWaterVolume}
           onExtractFilteredSolid={onExtractFilteredSolid}
           onClearFilterCake={onClearFilterCake}
+          onDecantPhase={onDecantPhase}
           onOpenInCatalog={onOpenInCatalog}
         />
       )}
@@ -365,6 +375,8 @@ export function FlaskInspector({
           onSetHeaterTarget={onSetHeaterTarget}
           onLinkGasCollector={onLinkGasCollector}
           onOpenTitration={onOpenTitration}
+          canDistill={canDistillFlask(node, speciesById)}
+          onOpenDistillation={onOpenDistillation}
         />
       )}
     </div>
