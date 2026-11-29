@@ -71,7 +71,8 @@ export const LewisBuilderPage = memo(function LewisBuilderPage({
   const [activeSymbol, setActiveSymbol] = useState<string>(() =>
     initialSpecies?.lewis ? 'H' : 'C',
   )
-  const [split3DOpen, setSplit3DOpen] = useState(true)
+  const [previewMode, setPreviewMode] = useState<'2d' | '3d'>('3d')
+  const [showPolarity, setShowPolarity] = useState(false)
   const [split3DRatio, setSplit3DRatio] = useState(0.45)
   const [resizingSplit, setResizingSplit] = useState(false)
   const [strictMode, setStrictMode] = useState(false)
@@ -166,7 +167,7 @@ export const LewisBuilderPage = memo(function LewisBuilderPage({
   useEffect(() => {
     const raf = requestAnimationFrame(() => resetViewport())
     return () => cancelAnimationFrame(raf)
-  }, [split3DOpen, resetViewport])
+  }, [resetViewport])
 
   const handleStartSplitResize = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -539,7 +540,6 @@ export const LewisBuilderPage = memo(function LewisBuilderPage({
               selectedBond={selectedBond}
               selectedBondKey={selectedBondKey}
               historyCount={history.length}
-              split3DOpen={split3DOpen}
               strictMode={strictMode}
               strictErrorCount={strictValidation.errorCount}
               strictWarningCount={strictValidation.warningCount}
@@ -550,7 +550,6 @@ export const LewisBuilderPage = memo(function LewisBuilderPage({
               onUndo={undo}
               onClear={clearCanvas}
               onToggleStrictMode={() => setStrictMode((v) => !v)}
-              onToggleSplit3D={() => setSplit3DOpen((v) => !v)}
               onUpdateAtom={updateAtom}
               onDeleteAtom={(id) => deleteAtomsByIds([id])}
               onDeleteSelectedAtoms={() => deleteAtomsByIds(selectedAtomIds)}
@@ -574,6 +573,7 @@ export const LewisBuilderPage = memo(function LewisBuilderPage({
               marqueeActive={pointer.marqueeActive}
               marqueeElRef={pointer.marqueeElRef}
               strictMode={strictMode}
+              showBondPolarity={showPolarity}
               diagnosticsByAtomId={strictValidation.byAtomId}
               tool={tool}
               activeSymbol={activeSymbol}
@@ -595,57 +595,61 @@ export const LewisBuilderPage = memo(function LewisBuilderPage({
             />
           </div>
 
-          {split3DOpen && (
+          <div
+            style={{ width: `${Math.round(split3DRatio * 100)}%` }}
+            className="relative flex min-w-[240px] max-w-[65%] shrink-0 flex-col border-l border-border bg-panel/35"
+          >
             <div
-              style={{ width: `${Math.round(split3DRatio * 100)}%` }}
-              className="relative flex min-w-[240px] max-w-[65%] shrink-0 flex-col border-l border-border bg-panel/35"
-            >
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label="Redimensionner la vue 3D partagée"
-                tabIndex={0}
-                title="Glisser pour redimensionner (double-clic pour 45 %)"
-                onPointerDown={handleStartSplitResize}
-                onDoubleClick={() => setSplit3DRatio(0.45)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft') {
-                    e.preventDefault()
-                    setSplit3DRatio((r) => Math.min(0.62, r + 0.04))
-                  } else if (e.key === 'ArrowRight') {
-                    e.preventDefault()
-                    setSplit3DRatio((r) => Math.max(0.28, r - 0.04))
-                  }
-                }}
-                className="group absolute bottom-0 left-[-4px] top-0 z-30 w-[7px] cursor-col-resize focus-visible:outline-none"
-              >
-                <span
-                  className={
-                    resizingSplit
-                      ? 'pointer-events-none absolute inset-y-0 left-[3px] w-[2px] bg-zinc-300/80'
-                      : 'pointer-events-none absolute inset-y-0 left-[3px] w-[2px] bg-transparent group-hover:bg-zinc-500/70 group-focus-visible:bg-zinc-300/80'
-                  }
-                />
-              </div>
-
-              <Molecule3DViewer
-                structure={live3DStructure}
-                title={activeMatch?.matched ? activeMatch.species.nameFr : undefined}
-                formula={
-                  activeMatch?.matched
-                    ? activeMatch.species.displayFormula
-                    : compositionStats.formula
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Redimensionner la vue partagée"
+              tabIndex={0}
+              title="Glisser pour redimensionner (double-clic pour 45 %)"
+              onPointerDown={handleStartSplitResize}
+              onDoubleClick={() => setSplit3DRatio(0.45)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  setSplit3DRatio((r) => Math.min(0.62, r + 0.04))
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  setSplit3DRatio((r) => Math.max(0.28, r - 0.04))
                 }
-                allowExpand={false}
-                className="h-full w-full flex-1 rounded-none bg-transparent"
-                ariaLabel={
-                  activeMatch?.matched
-                    ? `Modèle 3D de ${activeMatch.species.nameFr}`
-                    : 'Modèle 3D de la molécule'
+              }}
+              className="group absolute bottom-0 left-[-4px] top-0 z-30 w-[7px] cursor-col-resize focus-visible:outline-none"
+            >
+              <span
+                className={
+                  resizingSplit
+                    ? 'pointer-events-none absolute inset-y-0 left-[3px] w-[2px] bg-zinc-300/80'
+                    : 'pointer-events-none absolute inset-y-0 left-[3px] w-[2px] bg-transparent group-hover:bg-zinc-500/70 group-focus-visible:bg-zinc-300/80'
                 }
               />
             </div>
-          )}
+
+            <Molecule3DViewer
+              structure={live3DStructure}
+              title={activeMatch?.matched ? activeMatch.species.nameFr : undefined}
+              formula={
+                activeMatch?.matched
+                  ? activeMatch.species.displayFormula
+                  : compositionStats.formula
+              }
+              viewMode={previewMode}
+              onViewModeChange={setPreviewMode}
+              allowExpand={false}
+              allow2DToggle
+              showPolarity={showPolarity}
+              onTogglePolarity={() => setShowPolarity((v) => !v)}
+              showPolarityToggle
+              className="h-full w-full flex-1 rounded-none bg-transparent"
+              ariaLabel={
+                activeMatch?.matched
+                  ? `Modèle ${previewMode.toUpperCase()} de ${activeMatch.species.nameFr}`
+                  : `Modèle ${previewMode.toUpperCase()} de la molécule`
+              }
+            />
+          </div>
         </div>
       </main>
 

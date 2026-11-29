@@ -257,6 +257,44 @@ export const ORGANICS_SEED: SpeciesSeed[] = [
     }
   },
   {
+    "id": "c6h12",
+    "formula": "C6H12",
+    "displayFormula": "C₆H₁₂",
+    "nameFr": "Cyclohexane",
+    "iupacName": "cyclohexane",
+    "casNumber": "110-82-7",
+    "pubchemCid": 8078,
+    "kind": "molecule",
+    "molarMass": 84.162,
+    "standardState": "liquid",
+    "meltingPointC": 6.5,
+    "boilingPointC": 80.7,
+    "densityGPerCm3": 0.779,
+    "appearanceFr": "Liquide incolore volatil non miscible à l’eau (odeur d’hydrocarbure)",
+    "colorHex": "#e4e4e7",
+    "composition": {
+      "C": 6,
+      "H": 12
+    },
+    "families": [
+      "Alcane",
+      "Cycloalcane"
+    ],
+    "popularity": 10950,
+    "ghsPictograms": [
+      "GHS02",
+      "GHS07",
+      "GHS08",
+      "GHS09"
+    ],
+    "ghsSignalWord": "Danger",
+    "usesFr": "Solvant apolaire très utilisé en chimie organique (extraction liquide-liquide) et précurseur du nylon.",
+    "aqueous": {
+      "soluble": false,
+      "solubilityGPerL": 0.055
+    }
+  },
+  {
     "id": "ch4o",
     "formula": "CH3OH",
     "displayFormula": "CH₃OH",

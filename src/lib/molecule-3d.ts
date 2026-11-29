@@ -1,11 +1,26 @@
 export {
   COVALENT_RADIUS_ANGSTROM,
   CPK_COLOR_HEX,
+  ELECTRONEGATIVITY_PAULING,
+  POLAR_BOND_THRESHOLD,
   VDW_RADIUS_ANGSTROM,
+  buildClean2DLewisLayout,
   buildMolecule3DModel,
+  computeBondPolarities,
+  formatPartialCharge,
   getCpkColor,
   getCovalentRadius,
+  getElectronegativity,
   getTargetBondLength,
   getVdwRadius,
 } from './molecule-3d/index'
-export type { Atom3D, Bond3D, Molecule3DModel, Vec3 } from './molecule-3d/index'
+export type {
+  Atom3D,
+  AtomGeometryKind,
+  AtomPolarityInfo,
+  Bond3D,
+  BondPolarityInfo,
+  MolecularPolarityInfo,
+  Molecule3DModel,
+  Vec3,
+} from './molecule-3d/index'

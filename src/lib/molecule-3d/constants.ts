@@ -248,3 +248,83 @@ export function getTargetBondLength(a: string, b: string, order: 1 | 2 | 3): num
   const reduction = order === 1 ? 0 : order === 2 ? 0.19 : 0.33
   return Math.max(0.72, base - reduction)
 }
+
+/** Pauling electronegativity scale (matching server/data/elements.ts). */
+export const ELECTRONEGATIVITY_PAULING: Record<string, number> = {
+  H: 2.2,
+  Li: 0.98,
+  Be: 1.57,
+  B: 2.04,
+  C: 2.55,
+  N: 3.04,
+  O: 3.44,
+  F: 3.98,
+  Na: 0.93,
+  Mg: 1.31,
+  Al: 1.61,
+  Si: 1.9,
+  P: 2.19,
+  S: 2.58,
+  Cl: 3.16,
+  K: 0.82,
+  Ca: 1.0,
+  Sc: 1.36,
+  Ti: 1.54,
+  V: 1.63,
+  Cr: 1.66,
+  Mn: 1.55,
+  Fe: 1.83,
+  Co: 1.88,
+  Ni: 1.91,
+  Cu: 1.9,
+  Zn: 1.65,
+  Ga: 1.81,
+  Ge: 2.01,
+  As: 2.18,
+  Se: 2.55,
+  Br: 2.96,
+  Kr: 3.0,
+  Rb: 0.82,
+  Sr: 0.95,
+  Ag: 1.93,
+  Cd: 1.69,
+  In: 1.78,
+  Sn: 1.96,
+  Sb: 2.05,
+  Te: 2.1,
+  I: 2.66,
+  Xe: 2.6,
+  Cs: 0.79,
+  Ba: 0.89,
+  W: 2.36,
+  Pd: 2.2,
+  Pt: 2.28,
+  Au: 2.54,
+  Hg: 2.0,
+  Pb: 2.33,
+  Bi: 2.02,
+  U: 1.38,
+}
+
+export function getElectronegativity(symbol: string): number | null {
+  return ELECTRONEGATIVITY_PAULING[symbol] ?? null
+}
+
+/** Valence electron counts for main-group elements (used for radical/unpaired electron VSEPR). */
+export const VALENCE_ELECTRONS_MAIN: Record<string, number> = {
+  H: 1,
+  B: 3,
+  C: 4,
+  N: 5,
+  O: 6,
+  F: 7,
+  Si: 4,
+  P: 5,
+  S: 6,
+  Cl: 7,
+  As: 5,
+  Se: 6,
+  Br: 7,
+  I: 7,
+  Xe: 8,
+}

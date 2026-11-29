@@ -1,6 +1,9 @@
 import type { LewisAtom } from '../../../shared/chemistry.ts'
 import type { AtomVseprInfo, Vec3 } from './types'
+import { VALENCE_ELECTRONS_MAIN } from './constants'
 import { buildOrthonormalBasis, vAdd, vCross, vLen, vNorm, vScale } from './vec3'
+
+const SQUARE_PLANAR_METALS = new Set(['Cu', 'Pt', 'Pd', 'Au'])
 
 export function classifyAtomVsepr(
   idx: number,
@@ -39,7 +42,62 @@ export function classifyAtomVsepr(
       idealAngleDeg: 180,
       isPlanarSp2: false,
       isLinear: true,
+      geometryKind: 'single',
       geometryNameFr: null,
+    }
+  }
+
+  // Square-planar d8/d9 complexes (e.g. [Cu(NH3)4]2+, [PtCl4]2-)
+  if (degree === 4 && lp === 0 && SQUARE_PLANAR_METALS.has(atom.symbol)) {
+    return {
+      degree,
+      effectiveLonePairs: 0,
+      stericNumber: 6,
+      idealAngleDeg: 90,
+      isPlanarSp2: true,
+      isLinear: false,
+      geometryKind: 'square-planar',
+      geometryNameFr: 'Plan carré (90°)',
+    }
+  }
+
+  // Odd-electron radicals (e.g. NO2: N has 1 unpaired electron + 2 bonded O => bent ~134°)
+  const bondOrderSum = neighbors.reduce((s, nb) => s + nb.order, 0)
+  const mainVal = VALENCE_ELECTRONS_MAIN[atom.symbol]
+  if (mainVal !== undefined && degree === 2 && lp === 0) {
+    const unpaired = mainVal - bondOrderSum - 2 * lp - atom.charge
+    if (unpaired === 1) {
+      return {
+        degree,
+        effectiveLonePairs: 1,
+        stericNumber: 3,
+        idealAngleDeg: 134,
+        isPlanarSp2: false,
+        isLinear: false,
+        geometryKind: 'bent',
+        geometryNameFr: 'Coudée (134°)',
+      }
+    }
+  }
+
+  // Conjugated -OH / -OR oxygen next to a double bond (HNO3, H2CO3, RCOOH): coplanar sp2-like
+  if (
+    atom.symbol === 'O' &&
+    degree === 2 &&
+    lp === 2 &&
+    !hasOwnMultipleBond &&
+    hasMultipleBondNeighbor
+  ) {
+    return {
+      degree,
+      effectiveLonePairs: 2,
+      stericNumber: 4,
+      idealAngleDeg: 106,
+      isPlanarSp2: false,
+      isLinear: false,
+      isConjugatedPlanar: true,
+      geometryKind: 'bent',
+      geometryNameFr: 'Coudée (106°)',
     }
   }
 
@@ -51,6 +109,7 @@ export function classifyAtomVsepr(
       idealAngleDeg: 180,
       isPlanarSp2: false,
       isLinear: true,
+      geometryKind: 'linear',
       geometryNameFr: 'Linéaire (180°)',
     }
   }
@@ -64,6 +123,7 @@ export function classifyAtomVsepr(
         idealAngleDeg: 120,
         isPlanarSp2: true,
         isLinear: false,
+        geometryKind: 'trigonal-planar',
         geometryNameFr: 'Trigonale plane (120°)',
       }
     }
@@ -74,6 +134,7 @@ export function classifyAtomVsepr(
       idealAngleDeg: 118,
       isPlanarSp2: false,
       isLinear: false,
+      geometryKind: 'bent',
       geometryNameFr: 'Coudée (~118°)',
     }
   }
@@ -87,6 +148,7 @@ export function classifyAtomVsepr(
         idealAngleDeg: 109.47,
         isPlanarSp2: false,
         isLinear: false,
+        geometryKind: 'tetrahedral',
         geometryNameFr: 'Tétraédrique (109,5°)',
       }
     }
@@ -98,10 +160,36 @@ export function classifyAtomVsepr(
         idealAngleDeg: 107,
         isPlanarSp2: false,
         isLinear: false,
+        geometryKind: 'trigonal-pyramidal',
         geometryNameFr: 'Pyramidale trigonale (107°)',
       }
     }
-    const angle = atom.symbol === 'O' ? 104.5 : atom.symbol === 'S' ? 92.1 : 104.5
+    const neighborSyms = neighbors.map((nb) => atoms[nb.to].symbol)
+    let angle = 104.5
+    let label = 'Coudée (104,5°)'
+    if (atom.symbol === 'S') {
+      if (neighborSyms.every((s) => s === 'H')) {
+        angle = 92.1
+        label = 'Coudée (92°)'
+      } else if (inRing[idx]) {
+        angle = 108
+        label = 'Coudée (108°)'
+      } else {
+        angle = 104
+        label = 'Coudée (104°)'
+      }
+    } else if (atom.symbol === 'O') {
+      if (neighborSyms.includes('O')) {
+        angle = 100
+        label = 'Coudée (100°)'
+      } else if (neighborSyms.every((s) => s === 'H')) {
+        angle = 104.5
+        label = 'Coudée (104,5°)'
+      } else {
+        angle = 108
+        label = 'Coudée (108°)'
+      }
+    }
     return {
       degree,
       effectiveLonePairs: 2,
@@ -109,12 +197,8 @@ export function classifyAtomVsepr(
       idealAngleDeg: angle,
       isPlanarSp2: false,
       isLinear: false,
-      geometryNameFr:
-        atom.symbol === 'O'
-          ? 'Coudée (104,5°)'
-          : atom.symbol === 'S'
-            ? 'Coudée (92°)'
-            : 'Coudée (104,5°)',
+      geometryKind: 'bent',
+      geometryNameFr: label,
     }
   }
 
@@ -127,6 +211,7 @@ export function classifyAtomVsepr(
         idealAngleDeg: 90,
         isPlanarSp2: false,
         isLinear: false,
+        geometryKind: 'tbp',
         geometryNameFr: 'Bipyramidale trigonale',
       }
     }
@@ -138,6 +223,7 @@ export function classifyAtomVsepr(
         idealAngleDeg: 90,
         isPlanarSp2: false,
         isLinear: false,
+        geometryKind: 'seesaw',
         geometryNameFr: 'En bascule',
       }
     }
@@ -149,6 +235,7 @@ export function classifyAtomVsepr(
         idealAngleDeg: 90,
         isPlanarSp2: false,
         isLinear: false,
+        geometryKind: 't-shaped',
         geometryNameFr: 'En T (90°)',
       }
     }
@@ -159,6 +246,7 @@ export function classifyAtomVsepr(
       idealAngleDeg: 180,
       isPlanarSp2: false,
       isLinear: true,
+      geometryKind: 'linear',
       geometryNameFr: 'Linéaire (180°)',
     }
   }
@@ -172,6 +260,7 @@ export function classifyAtomVsepr(
       idealAngleDeg: 90,
       isPlanarSp2: false,
       isLinear: false,
+      geometryKind: 'octahedral',
       geometryNameFr: 'Octaédrique (90°)',
     }
   }
@@ -183,6 +272,7 @@ export function classifyAtomVsepr(
       idealAngleDeg: 88,
       isPlanarSp2: false,
       isLinear: false,
+      geometryKind: 'square-pyramidal',
       geometryNameFr: 'Pyramide à base carrée',
     }
   }
@@ -193,15 +283,51 @@ export function classifyAtomVsepr(
     idealAngleDeg: 90,
     isPlanarSp2: true,
     isLinear: false,
+    geometryKind: 'square-planar',
     geometryNameFr: 'Plan carré (90°)',
   }
 }
 
 /** Return exact unit direction vectors for the bonded ligands around a root atom. */
 export function getRootVseprDirections(info: AtomVseprInfo): Vec3[] {
-  const { degree, effectiveLonePairs: lp, stericNumber: sn, idealAngleDeg } = info
+  const { degree, effectiveLonePairs: lp, stericNumber: sn, idealAngleDeg, geometryKind } = info
   if (degree === 0) return []
   if (degree === 1) return [{ x: 1, y: 0, z: 0 }]
+
+  if (geometryKind === 'square-planar') {
+    return [
+      { x: 1, y: 0, z: 0 },
+      { x: -1, y: 0, z: 0 },
+      { x: 0, y: 0, z: 1 },
+      { x: 0, y: 0, z: -1 },
+    ].slice(0, degree)
+  }
+
+  if (geometryKind === 'square-pyramidal') {
+    return [
+      { x: 0, y: 1, z: 0 },
+      { x: 1, y: 0, z: 0 },
+      { x: -1, y: 0, z: 0 },
+      { x: 0, y: 0, z: 1 },
+      { x: 0, y: 0, z: -1 },
+    ].slice(0, degree)
+  }
+
+  if (geometryKind === 't-shaped') {
+    return [
+      { x: 0, y: 1, z: 0 },
+      { x: 0, y: -1, z: 0 },
+      { x: 1, y: 0, z: 0 },
+    ].slice(0, degree)
+  }
+
+  if (geometryKind === 'bent') {
+    const half = ((idealAngleDeg / 2) * Math.PI) / 180
+    return [
+      { x: Math.sin(half), y: -Math.cos(half), z: 0 },
+      { x: -Math.sin(half), y: -Math.cos(half), z: 0 },
+    ]
+  }
 
   if (sn <= 2) {
     return [
@@ -297,7 +423,7 @@ export function getChildVseprDirections(
   count: number,
   info: AtomVseprInfo,
   dihedralHint?: Vec3,
-  staggerPhaseRad = Math.PI / 3,
+  staggerPhaseRad = Math.PI,
 ): Vec3[] {
   if (count <= 0) return []
 
@@ -316,7 +442,7 @@ export function getChildVseprDirections(
     const sinA = Math.sin(coneRad)
 
     if (count === 1) {
-      const phase = info.isPlanarSp2 ? 0 : Math.PI
+      const phase = info.isPlanarSp2 ? 0 : staggerPhaseRad
       const radial = vAdd(vScale(v, Math.cos(phase)), vScale(w, Math.sin(phase)))
       return [vNorm(vAdd(vScale(u, cosA), vScale(radial, sinA)))]
     }

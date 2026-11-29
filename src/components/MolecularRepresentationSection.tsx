@@ -5,6 +5,7 @@ import type { LewisStructure } from '../../shared/chemistry.ts'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ChemFormula } from '@/components/ui/chem-text'
+import { Switch } from '@/components/ui/switch'
 import { LewisDiagram } from '@/components/LewisDiagram'
 import { Molecule3DViewer } from '@/components/Molecule3DViewer'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -43,6 +44,7 @@ export function MolecularRepresentationSection({
   className,
 }: MolecularRepresentationSectionProps) {
   const [expanded, setExpanded] = useState(false)
+  const [showPolarity, setShowPolarity] = useState(false)
   const [fetched, setFetched] = useState<{
     id: string
     lewis: LewisStructure | null
@@ -145,6 +147,7 @@ export function MolecularRepresentationSection({
           {resolvedStructure ? (
             <LewisDiagram
               structure={resolvedStructure}
+              showBondPolarity={showPolarity}
               ariaLabel={`Schéma de Lewis de ${nameFr}`}
             />
           ) : (
@@ -165,6 +168,10 @@ export function MolecularRepresentationSection({
               formula={formula}
               compact
               allowExpand={false}
+              allow2DToggle={false}
+              showPolarity={showPolarity}
+              onTogglePolarity={() => setShowPolarity((v) => !v)}
+              showPolarityToggle
               ariaLabel={`Modèle 3D de ${nameFr}`}
             />
           ))}
@@ -257,29 +264,56 @@ export function MolecularRepresentationSection({
               </div>
 
               {/* Dual side-by-side split */}
-              <div className="grid h-[min(74vh,560px)] grid-cols-1 divide-y divide-border/70 md:grid-cols-2 md:divide-x md:divide-y-0">
-                {/* Left: Lewis 2D diagram */}
-                <div className="relative flex min-h-0 flex-col bg-background/80">
-                  <span className="pointer-events-none absolute left-3 top-2.5 text-[11px] font-medium text-muted-foreground">
-                    Schéma de Lewis
-                  </span>
-                  <div className="flex min-h-0 flex-1 items-center justify-center p-6 pt-9">
-                    <LewisDiagram
-                      structure={resolvedStructure}
-                      className="h-full w-full"
-                      ariaLabel={`Schéma de Lewis de ${nameFr}`}
+              <div className="relative">
+                {/* Floating shared Polarity capsule straddling both schemas */}
+                <div className="pointer-events-auto absolute left-1/2 top-2.5 z-20 -translate-x-1/2">
+                  <label
+                    title="Afficher les polarisations des liaisons (2D & 3D) et la polarité moléculaire (3D)"
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-panel/95 px-3 py-1 text-[11px] font-medium text-foreground shadow-lg select-none"
+                  >
+                    <span
+                      className={
+                        showPolarity ? 'text-foreground' : 'text-muted-foreground'
+                      }
+                    >
+                      Polarité
+                    </span>
+                    <Switch
+                      checked={showPolarity}
+                      onCheckedChange={setShowPolarity}
+                      ariaLabel="Afficher la polarité sur les schémas 2D et 3D"
                     />
-                  </div>
+                  </label>
                 </div>
 
-                {/* Right: 3D molecular geometry */}
-                <div className="relative min-h-0 bg-background">
-                  <Molecule3DViewer
-                    structure={resolvedStructure}
-                    allowExpand={false}
-                    className="h-full rounded-none bg-background"
-                    ariaLabel={`Modèle 3D de ${nameFr}`}
-                  />
+                <div className="grid h-[min(74vh,560px)] grid-cols-1 divide-y divide-border/70 md:grid-cols-2 md:divide-x md:divide-y-0">
+                  {/* Left: Lewis 2D diagram */}
+                  <div className="relative flex min-h-0 flex-col bg-background/80">
+                    <span className="pointer-events-none absolute left-3 top-2.5 text-[11px] font-medium text-muted-foreground">
+                      Schéma de Lewis
+                    </span>
+                    <div className="flex min-h-0 flex-1 items-center justify-center p-6 pt-9">
+                      <LewisDiagram
+                        structure={resolvedStructure}
+                        showBondPolarity={showPolarity}
+                        className="h-full w-full"
+                        ariaLabel={`Schéma de Lewis de ${nameFr}`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Right: 3D molecular geometry */}
+                  <div className="relative min-h-0 bg-background">
+                    <Molecule3DViewer
+                      structure={resolvedStructure}
+                      allowExpand={false}
+                      allow2DToggle={false}
+                      showPolarity={showPolarity}
+                      showPolarityToggle={false}
+                      className="h-full rounded-none bg-background"
+                      ariaLabel={`Modèle 3D de ${nameFr}`}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

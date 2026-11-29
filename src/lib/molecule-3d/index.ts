@@ -4,17 +4,35 @@ import { getCpkColor, getCovalentRadius, getVdwRadius } from './constants'
 import { orientMoleculeToPrincipalAxes, vLen, vSub } from './vec3'
 import { classifyAtomVsepr, detectRingAtoms } from './vsepr'
 import { buildComponent3D } from './builder'
+import { computeBondPolarities, computeMolecularPolarity } from './polarity'
 
-export type { Atom3D, Bond3D, Molecule3DModel, Vec3 } from './types'
+export type {
+  Atom3D,
+  AtomGeometryKind,
+  AtomPolarityInfo,
+  Bond3D,
+  BondPolarityInfo,
+  MolecularPolarityInfo,
+  Molecule3DModel,
+  Vec3,
+} from './types'
 export {
   COVALENT_RADIUS_ANGSTROM,
   CPK_COLOR_HEX,
+  ELECTRONEGATIVITY_PAULING,
   VDW_RADIUS_ANGSTROM,
   getCpkColor,
   getCovalentRadius,
+  getElectronegativity,
   getTargetBondLength,
   getVdwRadius,
 } from './constants'
+export {
+  POLAR_BOND_THRESHOLD,
+  computeBondPolarities,
+  formatPartialCharge,
+} from './polarity'
+export { buildClean2DLewisLayout } from './layout-2d'
 
 /** Convert any LewisStructure into a real 3D Molecule3DModel. */
 export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel {
@@ -31,6 +49,16 @@ export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel
       geometryLabelFr: null,
       centralAngleDeg: null,
       isIonic: Boolean(structure.ionic),
+      polarity: {
+        kind: 'apolar',
+        isPolar: false,
+        labelFr: 'Apolaire',
+        dipoleDirection: null,
+        dipoleMagnitude: 0,
+        gPlus: null,
+        gMinus: null,
+        polarizedBondCount: 0,
+      },
     }
   }
 
@@ -115,6 +143,11 @@ export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel
 
   orientMoleculeToPrincipalAxes(finalPositions)
 
+  const { bondPolarities, atomPolarities } = computeBondPolarities(
+    atoms,
+    validBonds.map((b) => ({ fromIndex: b.a, toIndex: b.b })),
+  )
+
   const atoms3D: Atom3D[] = atoms.map((a, idx) => ({
     id: a.id,
     symbol: a.symbol,
@@ -123,21 +156,25 @@ export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel
     covalentRadius: getCovalentRadius(a.symbol),
     vdwRadius: getVdwRadius(a.symbol),
     colorHex: getCpkColor(a.symbol),
+    partialCharge: atomPolarities[idx],
   }))
 
-  const bonds3D: Bond3D[] = validBonds.map((b) => ({
+  const bonds3D: Bond3D[] = validBonds.map((b, idx) => ({
     fromIndex: b.a,
     toIndex: b.b,
     order: b.order,
     lengthAngstrom: vLen(vSub(finalPositions[b.b], finalPositions[b.a])),
+    polarity: bondPolarities[idx],
   }))
 
   let maxRadiusVdw = 0.9
   let maxRadiusBallStick = 0.7
+  let maxAbsZ = 0
   for (const a of atoms3D) {
     const d = vLen(a.position)
     maxRadiusVdw = Math.max(maxRadiusVdw, d + a.vdwRadius)
     maxRadiusBallStick = Math.max(maxRadiusBallStick, d + a.vdwRadius * 0.34)
+    maxAbsZ = Math.max(maxAbsZ, Math.abs(a.position.z))
   }
 
   let spanAngstrom = 0
@@ -155,9 +192,14 @@ export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel
     }
   }
 
+  const isIonic = Boolean(structure.ionic || components.length > 1)
+  const totalCharge =
+    structure.totalCharge ?? atoms.reduce((sum, a) => sum + a.charge, 0)
+  const polarity = computeMolecularPolarity(atoms3D, bonds3D, totalCharge, isIonic)
+
   let geometryLabelFr: string | null = null
   let centralAngleDeg: number | null = null
-  if (structure.ionic || components.length > 1) {
+  if (isIonic) {
     geometryLabelFr = 'Composé ionique'
   } else if (n === 1) {
     geometryLabelFr = 'Sphérique'
@@ -176,12 +218,10 @@ export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel
       const allRingSp2 =
         inRing.filter(Boolean).length >= 5 &&
         centers.every((c) => !inRing[c] || vsepr[c].isPlanarSp2)
-      const allPlanar = centers.every(
-        (c) => vsepr[c].isPlanarSp2 || vsepr[c].isLinear,
-      )
-      if (allRingSp2 && allPlanar) geometryLabelFr = 'Plane (aromatique)'
+      const isTrulyPlanar = maxAbsZ < 0.08
+      if (allRingSp2 && isTrulyPlanar) geometryLabelFr = 'Plane (aromatique)'
       else if (centers.every((c) => vsepr[c].isLinear)) geometryLabelFr = 'Linéaire'
-      else if (allPlanar) geometryLabelFr = 'Plane'
+      else if (isTrulyPlanar) geometryLabelFr = 'Plane'
       else if (inRing.some(Boolean)) geometryLabelFr = 'Cyclique 3D'
       else geometryLabelFr = '3D (VSEPR)'
     }
@@ -195,6 +235,7 @@ export function buildMolecule3DModel(structure: LewisStructure): Molecule3DModel
     spanAngstrom,
     geometryLabelFr,
     centralAngleDeg,
-    isIonic: Boolean(structure.ionic || components.length > 1),
+    isIonic,
+    polarity,
   }
 }

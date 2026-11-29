@@ -43,8 +43,8 @@ export function buildOrthonormalBasis(
   if (Math.abs(vDot(u, ref)) > 0.94) {
     ref = Math.abs(u.x) < 0.85 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 }
   }
-  const v = vNorm(vCross(ref, u))
-  const w = vNorm(vCross(u, v))
+  const w = vNorm(vCross(u, ref))
+  const v = vNorm(vCross(w, u))
   return { u, v, w }
 }
 

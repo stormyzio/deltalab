@@ -1,13 +1,19 @@
-import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import { type PointerEvent as ReactPointerEvent, type RefObject, useMemo } from 'react'
 import { LocateFixed, Minus, Plus } from 'lucide-react'
 import type { LewisAtom, LewisBond } from '../../../shared/chemistry.ts'
 import {
   computeBondSegments,
   computeChargeBadgePos,
   computeLonePairBars,
+  computePartialChargePos,
   formatLewisCharge,
   getLewisAtomColor,
 } from '@/lib/lewis-geometry'
+import {
+  type BondPolarityInfo,
+  computeBondPolarities,
+  formatPartialCharge,
+} from '@/lib/molecule-3d'
 import { cn } from '@/lib/utils'
 import {
   type BuilderTool,
@@ -42,6 +48,7 @@ interface LewisSvgStageProps {
   marqueeActive: boolean
   marqueeElRef: RefObject<HTMLDivElement | null>
   strictMode: boolean
+  showBondPolarity?: boolean
   diagnosticsByAtomId: Map<string, LewisAtomDiagnostic>
   tool: BuilderTool
   activeSymbol: string
@@ -70,6 +77,7 @@ export function LewisSvgStage({
   marqueeActive,
   marqueeElRef,
   strictMode,
+  showBondPolarity = false,
   diagnosticsByAtomId,
   tool,
   activeSymbol,
@@ -89,6 +97,37 @@ export function LewisSvgStage({
   onAtomPointerDown,
   onBondPointerDown,
 }: LewisSvgStageProps) {
+  const polarityData = useMemo(() => {
+    if (!showBondPolarity || atoms.length === 0) return null
+    const indexById = new Map(atoms.map((a, i) => [a.id, i]))
+    const indexedWithOrig: Array<{ origIdx: number; fromIndex: number; toIndex: number }> = []
+    bonds.forEach((b, origIdx) => {
+      const fromIndex = indexById.get(b.from)
+      const toIndex = indexById.get(b.to)
+      if (fromIndex !== undefined && toIndex !== undefined) {
+        indexedWithOrig.push({ origIdx, fromIndex, toIndex })
+      }
+    })
+    const res = computeBondPolarities(atoms, indexedWithOrig)
+    const bondMap = new Map<string, BondPolarityInfo | null>()
+    indexedWithOrig.forEach((entry, i) => {
+      const b = bonds[entry.origIdx]
+      bondMap.set(normalizeBondKey(b.from, b.to), res.bondPolarities[i] ?? null)
+    })
+    let sumX = 0
+    let sumY = 0
+    for (const a of atoms) {
+      sumX += a.x
+      sumY += a.y
+    }
+    return {
+      bondMap,
+      atomPolarities: res.atomPolarities,
+      atomIndexById: indexById,
+      centroid: { x: sumX / atoms.length, y: sumY / atoms.length },
+    }
+  }, [showBondPolarity, atoms, bonds])
+
   return (
     <>
       {atoms.length === 0 && (
@@ -243,6 +282,84 @@ export function LewisSvgStage({
           })}
         </g>
 
+        {/* Bond polarization crossed arrows (+->) */}
+        {polarityData && (
+          <g pointerEvents="none">
+            {bonds.map((bond) => {
+              const bKey = normalizeBondKey(bond.from, bond.to)
+              const pol = polarityData.bondMap.get(bKey)
+              if (!pol || !pol.isPolarized) return null
+              const pPos = atoms[pol.positiveIndex]
+              const pNeg = atoms[pol.negativeIndex]
+              if (!pPos || !pNeg) return null
+
+              const dx = pNeg.x - pPos.x
+              const dy = pNeg.y - pPos.y
+              const dist = Math.hypot(dx, dy)
+              if (dist < 14) return null
+
+              const ux = dx / dist
+              const uy = dy / dist
+              let nx = -uy
+              let ny = ux
+              const midX = (pPos.x + pNeg.x) / 2
+              const midY = (pPos.y + pNeg.y) / 2
+              const outX = midX - polarityData.centroid.x
+              const outY = midY - polarityData.centroid.y
+              const dotOut = outX * nx + outY * ny
+              if (Math.abs(dotOut) < 0.5) {
+                if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+                  nx = -nx
+                  ny = -ny
+                }
+              } else if (dotOut < 0) {
+                nx = -nx
+                ny = -ny
+              }
+
+              const offset = bond.order === 1 ? 9 : bond.order === 2 ? 11.5 : 13.5
+              const halfSpan = Math.min(11, Math.max(6, (dist - 24) * 0.45))
+              const cx = midX + nx * offset
+              const cy = midY + ny * offset
+              const x1 = cx - ux * halfSpan
+              const y1 = cy - uy * halfSpan
+              const x2 = cx + ux * halfSpan
+              const y2 = cy + uy * halfSpan
+
+              const tx = x1 + ux * 2.8
+              const ty = y1 + uy * 2.8
+              const tickHalf = 2.6
+
+              const headLen = 4
+              const headSpread = 2.5
+              const hx1 = x2 - ux * headLen + nx * headSpread
+              const hy1 = y2 - uy * headLen + ny * headSpread
+              const hx2 = x2 - ux * headLen - nx * headSpread
+              const hy2 = y2 - uy * headLen - ny * headSpread
+
+              return (
+                <g
+                  key={`pol-${bKey}`}
+                  stroke="#fbbf24"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                >
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} />
+                  <line
+                    x1={tx - nx * tickHalf}
+                    y1={ty - ny * tickHalf}
+                    x2={tx + nx * tickHalf}
+                    y2={ty + ny * tickHalf}
+                  />
+                  <path d={`M ${hx1} ${hy1} L ${x2} ${y2} L ${hx2} ${hy2}`} />
+                </g>
+              )
+            })}
+          </g>
+        )}
+
         {/* Non-bonding lone pair bars */}
         <g pointerEvents="none">
           {atoms.map((atom) => {
@@ -276,6 +393,20 @@ export function LewisSvgStage({
             const chargePos =
               atom.charge !== 0 ? computeChargeBadgePos(atom, atoms, bonds) : null
             const chargeLabel = formatLewisCharge(atom.charge)
+            const aIdx = polarityData?.atomIndexById.get(atom.id)
+            const partial =
+              polarityData && aIdx !== undefined
+                ? polarityData.atomPolarities[aIdx]
+                : null
+            const partialPos = partial
+              ? computePartialChargePos(
+                  atom,
+                  atoms,
+                  bonds,
+                  chargePos,
+                  partial.count > 1 ? 2 : 0,
+                )
+              : null
 
             return (
               <g
@@ -392,6 +523,22 @@ export function LewisSvgStage({
                       {chargeLabel}
                     </text>
                   </g>
+                )}
+
+                {partial && partialPos && (
+                  <text
+                    x={partialPos.x}
+                    y={partialPos.y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize="10.5"
+                    fontWeight="600"
+                    fontFamily="var(--font-sans)"
+                    fill={partial.sign === '+' ? '#7dd3fc' : '#fda4af'}
+                    pointerEvents="none"
+                  >
+                    {formatPartialCharge(partial)}
+                  </text>
                 )}
               </g>
             )

@@ -460,6 +460,26 @@ function buildBenzene(): LewisStructure {
   return g.build()
 }
 
+function buildCyclohexane(): LewisStructure {
+  const g = lb()
+  const radius = 58
+  const ids: string[] = []
+  for (let i = 0; i < 6; i++) {
+    const deg = i * 60 - 90
+    const rad = (deg * Math.PI) / 180
+    const id = `c${i}`
+    g.a(id, 'C', Math.cos(rad) * radius, Math.sin(rad) * radius)
+    ids.push(id)
+  }
+  for (let i = 0; i < 6; i++) {
+    g.b(ids[i], ids[(i + 1) % 6], 1)
+    const deg = i * 60 - 90
+    g.attach(ids[i], 'H', deg - 24, 38, 1)
+    g.attach(ids[i], 'H', deg + 24, 38, 1)
+  }
+  return g.build()
+}
+
 function buildAspirin(): LewisStructure {
   const g = lb()
   const ids = phenylBase(g, 0, 0, 52)
@@ -883,6 +903,7 @@ const COVALENT_AND_ION_LEWIS: Record<string, LewisStructure> = {
   c3h8: alkaneChain(3),
   c4h10: alkaneChain(4),
   c6h6: buildBenzene(),
+  c6h12: buildCyclohexane(),
 
   // --- ALCOHOLS, KETONES, ETHERS, ESTERS ---
   ch4o: alcoholChain(1),

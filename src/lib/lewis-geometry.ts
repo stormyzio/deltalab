@@ -243,6 +243,66 @@ export function computeChargeBadgePos(
   }
 }
 
+export function computePartialChargePos(
+  atom: LewisAtom,
+  allAtoms: LewisAtom[],
+  bonds: LewisBond[],
+  formalChargePos: { x: number; y: number } | null,
+  extraDist = 0,
+): { x: number; y: number } {
+  const atomById = new Map(allAtoms.map((a) => [a.id, a]))
+  const occupied: Array<{ angle: number; weight: number }> = []
+
+  for (const bond of bonds) {
+    const other =
+      bond.from === atom.id
+        ? atomById.get(bond.to)
+        : bond.to === atom.id
+          ? atomById.get(bond.from)
+          : undefined
+    if (other) {
+      occupied.push({
+        angle: Math.atan2(other.y - atom.y, other.x - atom.x),
+        weight: 1.0,
+      })
+    }
+  }
+  for (const bar of computeLonePairBars(atom, allAtoms, bonds)) {
+    occupied.push({
+      angle: Math.atan2(bar.cy - atom.y, bar.cx - atom.x),
+      weight: 0.95,
+    })
+  }
+  if (formalChargePos) {
+    occupied.push({
+      angle: Math.atan2(formalChargePos.y - atom.y, formalChargePos.x - atom.x),
+      weight: 0.9,
+    })
+  }
+
+  let bestAngle = -Math.PI / 2
+  let bestScore = -Infinity
+  for (let deg = -180; deg < 180; deg += 15) {
+    const cand = (deg * Math.PI) / 180
+    let minClear = Math.PI
+    for (const occ of occupied) {
+      let diff = Math.abs(cand - occ.angle)
+      if (diff > Math.PI) diff = Math.PI * 2 - diff
+      minClear = Math.min(minClear, diff / occ.weight)
+    }
+    if (minClear > bestScore) {
+      bestScore = minClear
+      bestAngle = cand
+    }
+  }
+
+  const dist = (atom.symbol.length > 1 ? 21 : 19) + (atom.lonePairs > 0 ? 5 : 0) + extraDist
+  return {
+    x: atom.x + Math.cos(bestAngle) * dist,
+    y: atom.y + Math.sin(bestAngle) * dist,
+  }
+}
+
 export interface ConnectedComponentBox {
   atomIds: Set<string>
   atoms: LewisAtom[]

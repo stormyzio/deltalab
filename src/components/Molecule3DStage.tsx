@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { Molecule3DModel } from '@/lib/molecule-3d'
+import { formatPartialCharge, type Molecule3DModel } from '@/lib/molecule-3d'
 
 export type Molecule3DStyle = 'ball-stick' | 'space-filling'
 
@@ -21,14 +21,108 @@ function getSpaceFillingRadius(vdwRadius: number): number {
   return vdwRadius * 0.96
 }
 
+function createLabelSprite(
+  text: string,
+  colorHex: string,
+  scale: number,
+  texturesOut: THREE.Texture[],
+  materialsOut: THREE.Material[],
+): THREE.Sprite {
+  const canvas = document.createElement('canvas')
+  canvas.width = 192
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.font =
+      '700 56px "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 12
+    ctx.strokeStyle = 'rgba(9, 9, 11, 0.92)'
+    ctx.strokeText(text, canvas.width / 2, 66)
+    ctx.fillStyle = colorHex
+    ctx.fillText(text, canvas.width / 2, 66)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  texturesOut.push(tex)
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  })
+  materialsOut.push(mat)
+  const sprite = new THREE.Sprite(mat)
+  sprite.scale.set(scale * (canvas.width / canvas.height), scale, 1)
+  sprite.renderOrder = 20
+  return sprite
+}
+
+function addCrossedArrow3D(
+  group: THREE.Group,
+  start: THREE.Vector3,
+  end: THREE.Vector3,
+  cylinderGeo: THREE.CylinderGeometry,
+  coneGeo: THREE.ConeGeometry,
+  tailMat: THREE.Material,
+  headMat: THREE.Material,
+  opts: {
+    shaftRadius: number
+    headRadius: number
+    headLen: number
+    crossHalfLen: number
+  },
+): void {
+  const delta = new THREE.Vector3().subVectors(end, start)
+  const totalLen = delta.length()
+  if (totalLen < opts.headLen + 0.04) return
+  const dir = delta.clone().divideScalar(totalLen)
+  const quat = new THREE.Quaternion().setFromUnitVectors(UP_VEC, dir)
+
+  const refAxis =
+    Math.abs(dir.z) < 0.85
+      ? new THREE.Vector3(0, 0, 1)
+      : new THREE.Vector3(0, 1, 0)
+  const perp = new THREE.Vector3().crossVectors(dir, refAxis).normalize()
+  const perpQuat = new THREE.Quaternion().setFromUnitVectors(UP_VEC, perp)
+
+  const shaftLen = Math.max(0.04, totalLen - opts.headLen)
+  const shaftMid = start.clone().addScaledVector(dir, shaftLen / 2)
+  const shaftMesh = new THREE.Mesh(cylinderGeo, headMat)
+  shaftMesh.position.copy(shaftMid)
+  shaftMesh.quaternion.copy(quat)
+  shaftMesh.scale.set(opts.shaftRadius, shaftLen, opts.shaftRadius)
+  group.add(shaftMesh)
+
+  const coneMesh = new THREE.Mesh(coneGeo, headMat)
+  coneMesh.position.copy(end).addScaledVector(dir, -opts.headLen / 2)
+  coneMesh.quaternion.copy(quat)
+  coneMesh.scale.set(opts.headRadius, opts.headLen, opts.headRadius)
+  group.add(coneMesh)
+
+  const crossOffset = Math.min(shaftLen * 0.22, 0.09)
+  const crossMesh = new THREE.Mesh(cylinderGeo, tailMat)
+  crossMesh.position.copy(start).addScaledVector(dir, crossOffset)
+  crossMesh.quaternion.copy(perpQuat)
+  crossMesh.scale.set(opts.shaftRadius * 1.05, opts.crossHalfLen * 2, opts.shaftRadius * 1.05)
+  group.add(crossMesh)
+}
+
 function buildMoleculeGroup(
   model: Molecule3DModel,
   style: Molecule3DStyle,
+  showPolarity: boolean,
   sphereGeo: THREE.SphereGeometry,
   cylinderGeo: THREE.CylinderGeometry,
+  coneGeo: THREE.ConeGeometry,
 ): THREE.Group {
   const group = new THREE.Group()
   const materials = new Map<string, THREE.MeshPhysicalMaterial>()
+  const extraMaterials: THREE.Material[] = []
+  const extraTextures: THREE.Texture[] = []
 
   const getMaterial = (symbol: string, colorHex: string) => {
     const key = `${symbol}:${colorHex}`
@@ -117,7 +211,184 @@ function buildMoleculeGroup(
     }
   }
 
-  group.userData.materials = [...materials.values()]
+  if (showPolarity && model.atoms.length > 0) {
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xfda4af })
+    const dipoleMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    extraMaterials.push(tailMat, headMat, dipoleMat)
+
+    // 1. Bond polarization arrows (+-> from δ+ to δ-)
+    const molCenter = new THREE.Vector3()
+    for (const a of model.atoms) {
+      molCenter.x += a.position.x
+      molCenter.y += a.position.y
+      molCenter.z += a.position.z
+    }
+    molCenter.divideScalar(model.atoms.length)
+
+    for (const bond of model.bonds) {
+      const pol = bond.polarity
+      if (!pol || !pol.isPolarized) continue
+      const posAtom = model.atoms[pol.positiveIndex]
+      const negAtom = model.atoms[pol.negativeIndex]
+      if (!posAtom || !negAtom) continue
+
+      const pPos = new THREE.Vector3(
+        posAtom.position.x,
+        posAtom.position.y,
+        posAtom.position.z,
+      )
+      const pNeg = new THREE.Vector3(
+        negAtom.position.x,
+        negAtom.position.y,
+        negAtom.position.z,
+      )
+      const bVec = new THREE.Vector3().subVectors(pNeg, pPos)
+      const bLen = bVec.length()
+      if (bLen < 0.35) continue
+      const bDir = bVec.clone().divideScalar(bLen)
+
+      // Offset arrow cleanly outside both atom spheres
+      const rPos =
+        style === 'space-filling'
+          ? getSpaceFillingRadius(posAtom.vdwRadius)
+          : getBallStickRadius(posAtom.vdwRadius, posAtom.covalentRadius)
+      const rNeg =
+        style === 'space-filling'
+          ? getSpaceFillingRadius(negAtom.vdwRadius)
+          : getBallStickRadius(negAtom.vdwRadius, negAtom.covalentRadius)
+      const rMax = Math.max(rPos, rNeg)
+      const gapCenterFrac = Math.max(
+        0.25,
+        Math.min(0.75, (rPos + (bLen - rNeg)) / (2 * bLen)),
+      )
+      const anchor = new THREE.Vector3().lerpVectors(pPos, pNeg, gapCenterFrac)
+
+      const radial = new THREE.Vector3().subVectors(anchor, molCenter)
+      radial.addScaledVector(bDir, -radial.dot(bDir))
+      if (radial.lengthSq() < 1e-4) {
+        const ref =
+          Math.abs(bDir.y) < 0.85
+            ? new THREE.Vector3(0, 1, 0)
+            : new THREE.Vector3(1, 0, 0)
+        radial.crossVectors(bDir, ref)
+      }
+      radial.normalize()
+
+      const offsetDist =
+        style === 'space-filling'
+          ? rMax + 0.25
+          : Math.max(0.36, rMax * 0.78 + 0.12)
+      const span = Math.min(0.48, Math.max(0.3, bLen * 0.42))
+      const aStart = anchor
+        .clone()
+        .addScaledVector(radial, offsetDist)
+        .addScaledVector(bDir, -span / 2)
+      const aEnd = anchor
+        .clone()
+        .addScaledVector(radial, offsetDist)
+        .addScaledVector(bDir, span / 2)
+
+      addCrossedArrow3D(group, aStart, aEnd, cylinderGeo, coneGeo, tailMat, headMat, {
+        shaftRadius: 0.015,
+        headRadius: 0.044,
+        headLen: 0.105,
+        crossHalfLen: 0.052,
+      })
+    }
+
+    // 2. Partial charge sprites (δ+ / δ-) placed cleanly outward from each atom
+    const neighborDirs: THREE.Vector3[][] = model.atoms.map(() => [])
+    for (const bond of model.bonds) {
+      const a = model.atoms[bond.fromIndex].position
+      const b = model.atoms[bond.toIndex].position
+      const ab = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z)
+      if (ab.lengthSq() > 1e-6) {
+        ab.normalize()
+        neighborDirs[bond.fromIndex].push(ab.clone())
+        neighborDirs[bond.toIndex].push(ab.clone().negate())
+      }
+    }
+
+    for (let i = 0; i < model.atoms.length; i++) {
+      const atom = model.atoms[i]
+      if (!atom.partialCharge) continue
+      const away = new THREE.Vector3()
+      for (const nd of neighborDirs[i]) away.sub(nd)
+      if (away.lengthSq() < 1e-4) {
+        away.set(atom.position.x, atom.position.y + 0.5, atom.position.z)
+      }
+      if (away.lengthSq() < 1e-4) away.set(0, 1, 0)
+      away.normalize()
+
+      const rAtom =
+        style === 'space-filling'
+          ? getSpaceFillingRadius(atom.vdwRadius)
+          : getBallStickRadius(atom.vdwRadius, atom.covalentRadius)
+      const sprite = createLabelSprite(
+        formatPartialCharge(atom.partialCharge),
+        atom.partialCharge.sign === '+' ? '#7dd3fc' : '#fda4af',
+        0.36,
+        extraTextures,
+        extraMaterials,
+      )
+      sprite.position
+        .set(atom.position.x, atom.position.y, atom.position.z)
+        .addScaledVector(away, rAtom + 0.26)
+      group.add(sprite)
+    }
+
+    // 3. Final net molecular dipole arrow (+-> in gold/amber + μ label)
+    if (model.polarity.isPolar && model.polarity.dipoleDirection) {
+      const d = model.polarity.dipoleDirection
+      const dipDir = new THREE.Vector3(d.x, d.y, d.z).normalize()
+      const upRef =
+        Math.abs(dipDir.y) < 0.88
+          ? new THREE.Vector3(0, 1, 0)
+          : new THREE.Vector3(0, 0, 1)
+      const perp = new THREE.Vector3()
+        .copy(upRef)
+        .addScaledVector(dipDir, -upRef.dot(dipDir))
+      if (perp.lengthSq() < 1e-4) perp.set(1, 0, 0)
+      perp.normalize()
+
+      let maxExtent = 0
+      for (const a of model.atoms) {
+        const rA =
+          style === 'space-filling'
+            ? getSpaceFillingRadius(a.vdwRadius)
+            : getBallStickRadius(a.vdwRadius, a.covalentRadius)
+        const proj =
+          a.position.x * perp.x + a.position.y * perp.y + a.position.z * perp.z + rA
+        if (proj > maxExtent) maxExtent = proj
+      }
+      const offsetAmt = Math.max(0.72, maxExtent + 0.42)
+      const arrowLen = Math.min(2.6, Math.max(1.15, model.boundingRadiusBallStick * 0.95))
+      const center = perp.clone().multiplyScalar(offsetAmt)
+      const dStart = center.clone().addScaledVector(dipDir, -arrowLen / 2)
+      const dEnd = center.clone().addScaledVector(dipDir, arrowLen / 2)
+
+      addCrossedArrow3D(group, dStart, dEnd, cylinderGeo, coneGeo, dipoleMat, dipoleMat, {
+        shaftRadius: 0.026,
+        headRadius: 0.072,
+        headLen: 0.17,
+        crossHalfLen: 0.085,
+      })
+
+      const muSprite = createLabelSprite(
+        'μ',
+        '#fbbf24',
+        0.38,
+        extraTextures,
+        extraMaterials,
+      )
+      muSprite.position.copy(center).addScaledVector(perp, 0.22)
+      group.add(muSprite)
+    }
+  }
+
+  group.userData.materials = [...materials.values(), ...extraMaterials]
+  group.userData.textures = extraTextures
   return group
 }
 
@@ -127,11 +398,16 @@ function disposeGroupMaterials(group: THREE.Group | null): void {
   if (mats) {
     for (const m of mats) m.dispose()
   }
+  const textures = group.userData.textures as THREE.Texture[] | undefined
+  if (textures) {
+    for (const t of textures) t.dispose()
+  }
 }
 
 export interface Molecule3DStageProps {
   model: Molecule3DModel
   style: Molecule3DStyle
+  showPolarity?: boolean
   compact: boolean
   autoRotate: boolean
   resetSignal: number
@@ -143,6 +419,7 @@ export interface Molecule3DStageProps {
 export function Molecule3DStage({
   model,
   style,
+  showPolarity = false,
   compact,
   autoRotate,
   resetSignal,
@@ -157,6 +434,7 @@ export function Molecule3DStage({
   const groupRef = useRef<THREE.Group | null>(null)
   const sphereGeoRef = useRef<THREE.SphereGeometry | null>(null)
   const cylGeoRef = useRef<THREE.CylinderGeometry | null>(null)
+  const coneGeoRef = useRef<THREE.ConeGeometry | null>(null)
   const autoRotateRef = useRef(autoRotate)
   const onScaleBarRef = useRef(onScaleBarChange)
   const onWebglErrorRef = useRef(onWebglError)
@@ -277,8 +555,10 @@ export function Molecule3DStage({
 
     const sphereGeo = new THREE.SphereGeometry(1, 32, 24)
     const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, false)
+    const coneGeo = new THREE.ConeGeometry(1, 1, 16)
     sphereGeoRef.current = sphereGeo
     cylGeoRef.current = cylGeo
+    coneGeoRef.current = coneGeo
 
     let lastAspect = width / height
     const ro = new ResizeObserver((entries) => {
@@ -342,8 +622,10 @@ export function Molecule3DStage({
       }
       sphereGeo.dispose()
       cylGeo.dispose()
+      coneGeo.dispose()
       sphereGeoRef.current = null
       cylGeoRef.current = null
+      coneGeoRef.current = null
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement)
@@ -361,7 +643,8 @@ export function Molecule3DStage({
     const controls = controlsRef.current
     const sphereGeo = sphereGeoRef.current
     const cylGeo = cylGeoRef.current
-    if (!scene || !camera || !controls || !sphereGeo || !cylGeo) return
+    const coneGeo = coneGeoRef.current
+    if (!scene || !camera || !controls || !sphereGeo || !cylGeo || !coneGeo) return
 
     if (groupRef.current) {
       scene.remove(groupRef.current)
@@ -369,7 +652,14 @@ export function Molecule3DStage({
       groupRef.current = null
     }
 
-    const nextGroup = buildMoleculeGroup(model, style, sphereGeo, cylGeo)
+    const nextGroup = buildMoleculeGroup(
+      model,
+      style,
+      showPolarity,
+      sphereGeo,
+      cylGeo,
+      coneGeo,
+    )
     scene.add(nextGroup)
     groupRef.current = nextGroup
 
@@ -381,7 +671,7 @@ export function Molecule3DStage({
       controls.target.set(0, 0, 0)
       controls.update()
     }
-  }, [model, style, compact, computeIdealCameraPos])
+  }, [model, style, showPolarity, compact, computeIdealCameraPos])
 
   useEffect(() => {
     if (resetSignal === 0) return

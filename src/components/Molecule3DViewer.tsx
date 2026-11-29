@@ -5,6 +5,8 @@ import { buildMolecule3DModel } from '@/lib/molecule-3d'
 import { formatFrNumber } from '@/lib/chemistry-ui'
 import { cn } from '@/lib/utils'
 import { ChemFormula } from '@/components/ui/chem-text'
+import { DualSwitch, Switch } from '@/components/ui/switch'
+import { LewisDiagram } from '@/components/LewisDiagram'
 import { Molecule3DStage, type Molecule3DStyle } from '@/components/Molecule3DStage'
 
 export type { Molecule3DStyle }
@@ -16,7 +18,13 @@ interface Molecule3DViewerProps {
   className?: string
   compact?: boolean
   allowExpand?: boolean
-  defaultStyle?: Molecule3DStyle
+  allow2DToggle?: boolean
+  viewMode?: '3d' | '2d'
+  onViewModeChange?: (mode: '2d' | '3d') => void
+  defaultViewMode?: '3d' | '2d'
+  showPolarity?: boolean
+  onTogglePolarity?: () => void
+  showPolarityToggle?: boolean
   ariaLabel?: string
 }
 
@@ -27,15 +35,32 @@ export function Molecule3DViewer({
   className,
   compact = false,
   allowExpand = true,
-  defaultStyle = 'ball-stick',
+  allow2DToggle = false,
+  viewMode: controlledViewMode,
+  onViewModeChange,
+  defaultViewMode = '3d',
+  showPolarity,
+  onTogglePolarity,
+  showPolarityToggle = true,
   ariaLabel = 'Modèle moléculaire 3D',
 }: Molecule3DViewerProps) {
-  const [style, setStyle] = useState<Molecule3DStyle>(defaultStyle)
+  const [localViewMode, setLocalViewMode] = useState<'3d' | '2d'>(defaultViewMode)
+  const [localPolarity, setLocalPolarity] = useState(false)
   const [autoRotate, setAutoRotate] = useState(true)
   const [resetSignal, setResetSignal] = useState(0)
   const [pxPerAngstrom, setPxPerAngstrom] = useState(0)
   const [webglError, setWebglError] = useState(false)
   const [expanded, setExpanded] = useState(false)
+
+  const effectiveViewMode =
+    controlledViewMode ?? (allow2DToggle ? localViewMode : '3d')
+  const handleSetViewMode = (mode: '2d' | '3d') => {
+    if (onViewModeChange) onViewModeChange(mode)
+    else setLocalViewMode(mode)
+  }
+  const effectiveShowPolarity = showPolarity ?? localPolarity
+  const handleTogglePolarity =
+    onTogglePolarity ?? (() => setLocalPolarity((v) => !v))
 
   const model = useMemo(() => buildMolecule3DModel(structure), [structure])
 
@@ -91,14 +116,25 @@ export function Molecule3DViewer({
           className,
         )}
       >
-        {webglError ? (
+        {effectiveViewMode === '2d' ? (
+          <div className="flex h-full w-full items-center justify-center p-5 pt-10">
+            <LewisDiagram
+              structure={structure}
+              autoLayout2D
+              showBondPolarity={effectiveShowPolarity}
+              className="h-full w-full"
+              ariaLabel={ariaLabel}
+            />
+          </div>
+        ) : webglError ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-[11px] text-muted-foreground">
             Rendu WebGL indisponible sur cet environnement.
           </div>
         ) : (
           <Molecule3DStage
             model={model}
-            style={style}
+            style="ball-stick"
+            showPolarity={effectiveShowPolarity}
             compact={compact}
             autoRotate={autoRotate}
             resetSignal={resetSignal}
@@ -108,56 +144,75 @@ export function Molecule3DViewer({
           />
         )}
 
-        <div className="absolute left-2 top-2 flex items-center gap-0.5 text-[10.5px]">
-          <button
-            type="button"
-            onClick={() => setStyle('ball-stick')}
-            className={cn(
-              'whitespace-nowrap rounded px-1.5 py-0.5 font-medium',
-              style === 'ball-stick'
-                ? 'bg-accent/90 text-foreground'
-                : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+        {(allow2DToggle || showPolarityToggle) && (
+          <div className="absolute left-2.5 top-2 flex items-center gap-2.5 text-[10.5px]">
+            {allow2DToggle && (
+              <DualSwitch
+                leftLabel="2D"
+                rightLabel="3D"
+                checked={effectiveViewMode === '3d'}
+                onCheckedChange={(is3D) => handleSetViewMode(is3D ? '3d' : '2d')}
+                ariaLabel="Basculer l’aperçu entre 2D et 3D"
+              />
             )}
-          >
-            Éclaté
-          </button>
-          <button
-            type="button"
-            onClick={() => setStyle('space-filling')}
-            className={cn(
-              'whitespace-nowrap rounded px-1.5 py-0.5 font-medium',
-              style === 'space-filling'
-                ? 'bg-accent/90 text-foreground'
-                : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+
+            {allow2DToggle && showPolarityToggle && (
+              <span className="h-3.5 w-px bg-border/80" aria-hidden="true" />
             )}
-          >
-            Compact
-          </button>
-        </div>
+
+            {showPolarityToggle && (
+              <label
+                title={
+                  effectiveViewMode === '2d'
+                    ? 'Afficher la polarisation des liaisons (δ⁺ / δ⁻)'
+                    : 'Afficher la polarisation des liaisons et la polarité moléculaire'
+                }
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium select-none"
+              >
+                <span
+                  className={
+                    effectiveShowPolarity ? 'text-foreground' : 'text-muted-foreground'
+                  }
+                >
+                  Polarité
+                </span>
+                <Switch
+                  checked={effectiveShowPolarity}
+                  onCheckedChange={() => handleTogglePolarity()}
+                  ariaLabel="Afficher la polarité"
+                />
+              </label>
+            )}
+          </div>
+        )}
 
         <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => setAutoRotate((v) => !v)}
-            title={autoRotate ? 'Mettre la rotation en pause' : 'Rotation automatique'}
-            aria-label={autoRotate ? 'Mettre la rotation en pause' : 'Rotation automatique'}
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-          >
-            {autoRotate ? (
-              <Pause className="h-3 w-3" strokeWidth={1.7} />
-            ) : (
-              <Play className="h-3 w-3" strokeWidth={1.7} />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setResetSignal((n) => n + 1)}
-            title="Recentrer la caméra"
-            aria-label="Recentrer la caméra"
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-          >
-            <RotateCcw className="h-3 w-3" strokeWidth={1.7} />
-          </button>
+          {effectiveViewMode === '3d' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAutoRotate((v) => !v)}
+                title={autoRotate ? 'Mettre la rotation en pause' : 'Rotation automatique'}
+                aria-label={autoRotate ? 'Mettre la rotation en pause' : 'Rotation automatique'}
+                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent/80 hover:text-foreground"
+              >
+                {autoRotate ? (
+                  <Pause className="h-3 w-3" strokeWidth={1.7} />
+                ) : (
+                  <Play className="h-3 w-3" strokeWidth={1.7} />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetSignal((n) => n + 1)}
+                title="Recentrer la caméra"
+                aria-label="Recentrer la caméra"
+                className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent/80 hover:text-foreground"
+              >
+                <RotateCcw className="h-3 w-3" strokeWidth={1.7} />
+              </button>
+            </>
+          )}
           {allowExpand && (
             <button
               type="button"
@@ -171,7 +226,7 @@ export function Molecule3DViewer({
           )}
         </div>
 
-        {scaleBar && (
+        {effectiveViewMode === '3d' && scaleBar && (
           <div className="pointer-events-none absolute bottom-2 left-2.5 flex flex-col items-start gap-0.5">
             <span className="text-[9.5px] tabular-nums text-muted-foreground">
               {scaleBar.label}
@@ -189,12 +244,28 @@ export function Molecule3DViewer({
         )}
 
         <div className="pointer-events-none absolute bottom-2 right-2.5 text-right text-[9.5px] tabular-nums text-muted-foreground">
-          {model.geometryLabelFr && <span>{model.geometryLabelFr}</span>}
-          {model.spanAngstrom > 0 && (
-            <span>
-              {model.geometryLabelFr ? ' · ' : ''}
-              {formatFrNumber(model.spanAngstrom, 1)} Å
-            </span>
+          {effectiveViewMode === '2d' ? (
+            <span>Géométrie 2D</span>
+          ) : (
+            <>
+              {model.geometryLabelFr && <span>{model.geometryLabelFr}</span>}
+              {model.spanAngstrom > 0 && (
+                <span>
+                  {model.geometryLabelFr ? ' · ' : ''}
+                  {formatFrNumber(model.spanAngstrom, 1)} Å
+                </span>
+              )}
+              {effectiveShowPolarity && (
+                <span
+                  className={
+                    model.polarity.isPolar ? 'text-amber-300' : 'text-zinc-300'
+                  }
+                >
+                  {' · '}
+                  {model.polarity.labelFr}
+                </span>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -240,8 +311,13 @@ export function Molecule3DViewer({
 
             <Molecule3DViewer
               structure={structure}
-              defaultStyle={style}
               allowExpand={false}
+              allow2DToggle={allow2DToggle}
+              defaultViewMode={effectiveViewMode}
+              onViewModeChange={handleSetViewMode}
+              showPolarity={effectiveShowPolarity}
+              onTogglePolarity={handleTogglePolarity}
+              showPolarityToggle={showPolarityToggle}
               className="h-[min(70vh,520px)] rounded-none bg-background"
               ariaLabel={ariaLabel}
             />

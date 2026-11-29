@@ -5,6 +5,82 @@ import { vAdd, vCross, vDot, vLen, vNorm, vScale, vSub } from './vec3'
 import { getChildVseprDirections, getRootVseprDirections } from './vsepr'
 
 /**
+ * Compute resonance-equalized bond lengths (aromatic 6-rings at 1.39 Å, delocalized
+ * terminal oxo/thio ligands averaged across equivalent single/double resonance forms).
+ */
+function computeResonanceBondLengths(
+  compIndices: number[],
+  atoms: LewisAtom[],
+  adj: Array<Array<{ to: number; order: 1 | 2 | 3 }>>,
+  vsepr: AtomVseprInfo[],
+  inRing: boolean[],
+): Map<string, number> {
+  const overrides = new Map<string, number>()
+  const edgeKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`)
+
+  // 1. Aromatic 6-membered sp2 C/N rings -> uniform 1.39 Å
+  const isAromaticCand = (idx: number) =>
+    inRing[idx] &&
+    vsepr[idx].isPlanarSp2 &&
+    (atoms[idx].symbol === 'C' || atoms[idx].symbol === 'N')
+
+  for (const start of compIndices) {
+    if (!isAromaticCand(start)) continue
+    const path = [start]
+    const visited = new Set<number>([start])
+    const dfs = (cur: number, hasDouble: boolean) => {
+      for (const e of adj[cur]) {
+        if (path.length === 6 && e.to === start) {
+          if (hasDouble || e.order === 2) {
+            for (let k = 0; k < 6; k++) {
+              overrides.set(edgeKey(path[k], path[(k + 1) % 6]), 1.39)
+            }
+          }
+          continue
+        }
+        if (path.length < 6 && !visited.has(e.to) && isAromaticCand(e.to)) {
+          visited.add(e.to)
+          path.push(e.to)
+          dfs(e.to, hasDouble || e.order === 2)
+          path.pop()
+          visited.delete(e.to)
+        }
+      }
+    }
+    dfs(start, false)
+  }
+
+  // 2. Delocalized terminal chalcogens (CO3^2-, NO3-, SO4^2-, PO4^3-, MnO4-, O3, NO2, RCOO-)
+  for (const u of compIndices) {
+    const bySym = new Map<string, Array<{ to: number; order: 1 | 2 | 3 }>>()
+    for (const e of adj[u]) {
+      if (adj[e.to].length !== 1) continue
+      const sym = atoms[e.to].symbol
+      if (sym !== 'O' && sym !== 'S') continue
+      const list = bySym.get(sym) ?? []
+      list.push(e)
+      bySym.set(sym, list)
+    }
+    for (const [sym, group] of bySym.entries()) {
+      if (group.length < 2) continue
+      const hasSingle = group.some((e) => e.order === 1)
+      const hasDouble = group.some((e) => e.order === 2)
+      if (!hasSingle || !hasDouble) continue
+      const avg =
+        group.reduce(
+          (sum, e) => sum + getTargetBondLength(atoms[u].symbol, sym, e.order),
+          0,
+        ) / group.length
+      for (const e of group) {
+        overrides.set(edgeKey(u, e.to), avg)
+      }
+    }
+  }
+
+  return overrides
+}
+
+/**
  * Seed 3D coordinates for a connected component using VSEPR rules and ring puckering,
  * then apply fast deterministic UFF-like force-field relaxation.
  */
@@ -20,6 +96,21 @@ export function buildComponent3D(
   if (compIndices.length === 1) {
     pos.set(compIndices[0], { x: 0, y: 0, z: 0 })
     return pos
+  }
+
+  const resonanceLengths = computeResonanceBondLengths(
+    compIndices,
+    atoms,
+    adj,
+    vsepr,
+    inRing,
+  )
+  const getBondLen = (u: number, v: number, order: 1 | 2 | 3) => {
+    const key = u < v ? `${u}:${v}` : `${v}:${u}`
+    return (
+      resonanceLengths.get(key) ??
+      getTargetBondLength(atoms[u].symbol, atoms[v].symbol, order)
+    )
   }
 
   const ringNodes = compIndices.filter((i) => inRing[i])
@@ -73,7 +164,9 @@ export function buildComponent3D(
 
     for (const u of ringNodes) {
       const isSp3Ring = !vsepr[u].isPlanarSp2 && !vsepr[u].isLinear
-      const zPucker = isSp3Ring ? (parity.get(u) ?? 1) * 0.25 : 0
+      const zPucker = isSp3Ring
+        ? (parity.get(u) ?? 1) * (ringNodes.length >= 8 ? 0.48 : 0.28)
+        : 0
       pos.set(u, {
         x: (atoms[u].x - cx) * scale,
         y: -(atoms[u].y - cy) * scale,
@@ -102,7 +195,7 @@ export function buildComponent3D(
       const dirs = getChildVseprDirections(placedDirs, unplacedEdges.length, vsepr[u])
       for (let i = 0; i < unplacedEdges.length; i++) {
         const edge = unplacedEdges[i]
-        const len = getTargetBondLength(atoms[u].symbol, atoms[edge.to].symbol, edge.order)
+        const len = getBondLen(u, edge.to, edge.order)
         pos.set(edge.to, vAdd(uPos, vScale(dirs[i], len)))
         queue.push(edge.to)
       }
@@ -127,7 +220,7 @@ export function buildComponent3D(
 
     for (let i = 0; i < rootEdges.length; i++) {
       const edge = rootEdges[i]
-      const len = getTargetBondLength(atoms[root].symbol, atoms[edge.to].symbol, edge.order)
+      const len = getBondLen(root, edge.to, edge.order)
       const dir = rootDirs[i] ?? { x: 1, y: 0, z: 0 }
       pos.set(edge.to, vScale(dir, len))
       const siblingDir = rootDirs[(i + 1) % rootDirs.length]
@@ -145,20 +238,25 @@ export function buildComponent3D(
       if (unplacedEdges.length === 0) continue
 
       const parentBond = adj[u].find((e) => e.to === parent)
-      const isDoubleLink =
-        parentBond?.order === 2 && vsepr[u].isPlanarSp2 && vsepr[parent].isPlanarSp2
+      const isPeroxideSkew =
+        parentBond?.order === 1 &&
+        ((atoms[u].symbol === 'O' && atoms[parent].symbol === 'O') ||
+          (atoms[u].symbol === 'S' && atoms[parent].symbol === 'S')) &&
+        vsepr[u].effectiveLonePairs >= 1 &&
+        vsepr[parent].effectiveLonePairs >= 1
+      const staggerPhase = isPeroxideSkew ? (111 * Math.PI) / 180 : Math.PI
       const incoming = [vSub(pPos, uPos)]
       const dirs = getChildVseprDirections(
         incoming,
         unplacedEdges.length,
         vsepr[u],
         refVec,
-        isDoubleLink ? 0 : Math.PI / 3,
+        staggerPhase,
       )
 
       for (let i = 0; i < unplacedEdges.length; i++) {
         const edge = unplacedEdges[i]
-        const len = getTargetBondLength(atoms[u].symbol, atoms[edge.to].symbol, edge.order)
+        const len = getBondLen(u, edge.to, edge.order)
         pos.set(edge.to, vAdd(uPos, vScale(dirs[i], len)))
         queue.push({ idx: edge.to, parent: u, refVec: vSub(pPos, uPos) })
       }
@@ -200,7 +298,7 @@ export function buildComponent3D(
         a: la,
         b: lb,
         order: e.order,
-        r0: getTargetBondLength(atoms[ga].symbol, atoms[e.to].symbol, e.order),
+        r0: getBondLen(ga, e.to, e.order),
       })
       bondedPairSet.add(la * localN + lb)
       bondedPairSet.add(lb * localN + la)
@@ -212,10 +310,11 @@ export function buildComponent3D(
     i: number
     j: number
     cosTarget: number
-    isMultiAngle: boolean
+    angleMode: 'single' | 'octahedral' | 'tbp'
   }
   const angleTerms: AngleTerm[] = []
   const planarCenters: Array<{ center: number; nbs: number[] }> = []
+  const squarePlanarCenters: Array<{ center: number; nbs: number[] }> = []
 
   for (let lc = 0; lc < localN; lc++) {
     const gc = compIndices[lc]
@@ -225,6 +324,16 @@ export function buildComponent3D(
       .filter((x): x is number => x !== undefined)
 
     if (nbs.length < 2) continue
+
+    const angleMode: AngleTerm['angleMode'] =
+      info.geometryKind === 'octahedral' ||
+      info.geometryKind === 'square-planar' ||
+      info.geometryKind === 'square-pyramidal' ||
+      info.geometryKind === 't-shaped'
+        ? 'octahedral'
+        : info.geometryKind === 'tbp' || info.geometryKind === 'seesaw'
+          ? 'tbp'
+          : 'single'
 
     for (let a = 0; a < nbs.length; a++) {
       for (let b = a + 1; b < nbs.length; b++) {
@@ -237,13 +346,15 @@ export function buildComponent3D(
           i,
           j,
           cosTarget: Math.cos((info.idealAngleDeg * Math.PI) / 180),
-          isMultiAngle: info.stericNumber >= 5 && !info.isLinear,
+          angleMode,
         })
       }
     }
 
     if (info.isPlanarSp2 && nbs.length === 3) {
       planarCenters.push({ center: lc, nbs })
+    } else if (info.geometryKind === 'square-planar' && nbs.length === 4) {
+      squarePlanarCenters.push({ center: lc, nbs })
     }
   }
 
@@ -254,10 +365,15 @@ export function buildComponent3D(
     vNbs: number[]
   }> = []
   for (const b of localBonds) {
-    if (b.order !== 2) continue
     const gu = compIndices[b.a]
     const gv = compIndices[b.b]
-    if (!vsepr[gu].isPlanarSp2 || !vsepr[gv].isPlanarSp2) continue
+    const isSp2Double =
+      b.order === 2 && vsepr[gu].isPlanarSp2 && vsepr[gv].isPlanarSp2
+    const isConjugatedBridge =
+      b.order === 1 &&
+      ((vsepr[gu].isPlanarSp2 && vsepr[gv].isConjugatedPlanar) ||
+        (vsepr[gv].isPlanarSp2 && vsepr[gu].isConjugatedPlanar))
+    if (!isSp2Double && !isConjugatedBridge) continue
     const uNbs = adj[gu]
       .map((e) => globalToLocal.get(e.to))
       .filter((x): x is number => x !== undefined && x !== b.b)
@@ -309,9 +425,11 @@ export function buildComponent3D(
       const cosCur = Math.max(-1, Math.min(1, vDot(uHat, vHat)))
 
       let cosTarget = ang.cosTarget
-      if (ang.isMultiAngle) {
-        if (cosCur < -0.65) cosTarget = -1
-        else if (cosCur < -0.25) cosTarget = -0.5
+      if (ang.angleMode === 'octahedral') {
+        cosTarget = cosCur < -0.5 ? -1 : 0
+      } else if (ang.angleMode === 'tbp') {
+        if (cosCur < -0.68) cosTarget = -1
+        else if (cosCur < -0.22) cosTarget = -0.5
         else cosTarget = 0
       }
 
@@ -333,7 +451,7 @@ export function buildComponent3D(
       forces[ang.center].z -= fi.z + fj.z
     }
 
-    // 3. Planarity for sp² trigonal centers
+    // 3. Planarity for sp² trigonal & square-planar centers
     for (const pl of planarCenters) {
       const pc = coords[pl.center]
       const p0 = coords[pl.nbs[0]]
@@ -352,6 +470,28 @@ export function buildComponent3D(
         forces[nb].y += share * nHat.y
         forces[nb].z += share * nHat.z
       }
+    }
+
+    for (const sq of squarePlanarCenters) {
+      const pc = coords[sq.center]
+      const p0 = coords[sq.nbs[0]]
+      let nVec = vCross(vSub(coords[sq.nbs[1]], p0), vSub(coords[sq.nbs[2]], p0))
+      if (vLen(nVec) < 1e-4) {
+        nVec = vCross(vSub(coords[sq.nbs[2]], p0), vSub(coords[sq.nbs[3]], p0))
+      }
+      const nLen = vLen(nVec)
+      if (nLen < 1e-4) continue
+      const nHat = vScale(nVec, 1 / nLen)
+      const signedC = vDot(vSub(pc, p0), nHat)
+      const fC = -0.35 * signedC
+      forces[sq.center].x += fC * nHat.x
+      forces[sq.center].y += fC * nHat.y
+      forces[sq.center].z += fC * nHat.z
+      const signed3 = vDot(vSub(coords[sq.nbs[3]], p0), nHat)
+      const f3 = -0.35 * signed3
+      forces[sq.nbs[3]].x += f3 * nHat.x
+      forces[sq.nbs[3]].y += f3 * nHat.y
+      forces[sq.nbs[3]].z += f3 * nHat.z
     }
 
     // 4. Coplanarity across sp²=sp² double bonds

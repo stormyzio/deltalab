@@ -25,7 +25,6 @@ export function LewisToolbar({
   selectedBond,
   selectedBondKey,
   historyCount,
-  split3DOpen,
   strictMode,
   strictErrorCount,
   strictWarningCount,
@@ -34,7 +33,6 @@ export function LewisToolbar({
   onUndo,
   onClear,
   onToggleStrictMode,
-  onToggleSplit3D,
   onUpdateAtom,
   onDeleteAtom,
   onDeleteSelectedAtoms,
@@ -49,7 +47,6 @@ export function LewisToolbar({
   selectedBond: LewisBond | null
   selectedBondKey: string | null
   historyCount: number
-  split3DOpen: boolean
   strictMode: boolean
   strictErrorCount: number
   strictWarningCount: number
@@ -58,7 +55,6 @@ export function LewisToolbar({
   onUndo: () => void
   onClear: () => void
   onToggleStrictMode: () => void
-  onToggleSplit3D: () => void
   onUpdateAtom: (atomId: string, updater: (a: LewisAtom) => LewisAtom) => void
   onDeleteAtom: (atomId: string) => void
   onDeleteSelectedAtoms: () => void
@@ -123,11 +119,6 @@ export function LewisToolbar({
                       item.label
                     )}
                   </span>
-                  {!split3DOpen && (
-                    <kbd className="hidden rounded border border-border/80 bg-muted/70 px-1 text-[9.5px] text-muted-foreground md:inline">
-                      {item.shortcut}
-                    </kbd>
-                  )}
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom">{item.hint}</TooltipContent>
@@ -217,28 +208,6 @@ export function LewisToolbar({
           </TooltipTrigger>
           <TooltipContent side="bottom">
             Mode strict : signale les liaisons manquantes, octets/duets dépassés et charges incohérentes
-          </TooltipContent>
-        </Tooltip>
-
-        <Separator orientation="vertical" className="mx-0.5 h-4 shrink-0" />
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="inline-flex h-7 shrink-0 items-center gap-1.5 px-1.5">
-              <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-                3D
-              </span>
-              <Switch
-                checked={split3DOpen}
-                onCheckedChange={onToggleSplit3D}
-                ariaLabel="Vue 3D partagée"
-              />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {split3DOpen
-              ? 'Masquer le panneau 3D partagé'
-              : 'Afficher le modèle 3D en vue partagée'}
           </TooltipContent>
         </Tooltip>
       </div>

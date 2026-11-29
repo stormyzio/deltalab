@@ -76,7 +76,7 @@ function fileSig(filePath: string): string {
 }
 
 function computeSeedVersion(): string {
-  return `v25-clean|el:${ELEMENTS_SEED.length}|sp:${SPECIES_SEED.length}|vessels:${VESSELS_SEED.length}|rxn:${CURATED_REACTIONS.length}|rc:${fileSig(REACTION_CONSTANTS_PATH)}|alloys:${fileSig(ALLOYS_PATH)}`
+  return `v26-clean|el:${ELEMENTS_SEED.length}|sp:${SPECIES_SEED.length}|vessels:${VESSELS_SEED.length}|rxn:${CURATED_REACTIONS.length}|rc:${fileSig(REACTION_CONSTANTS_PATH)}|alloys:${fileSig(ALLOYS_PATH)}`
 }
 
 export function seedDatabase(db: DatabaseSync): void {
