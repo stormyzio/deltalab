@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { ElementBlock, ElementCategory } from '../../../shared/chemistry.ts'
 import { CATEGORY_META } from '@/lib/chemistry-ui'
@@ -11,11 +12,64 @@ import {
   type PeriodicViewMode,
 } from './periodic-helpers'
 
-interface PeriodicFilterBarProps {
+interface PeriodicTopToolbarProps {
   viewMode: PeriodicViewMode
   onViewModeChange: (mode: PeriodicViewMode) => void
   colorMode: ColorOverlayMode
   onColorModeChange: (mode: ColorOverlayMode) => void
+}
+
+export function PeriodicTopToolbar({
+  viewMode,
+  onViewModeChange,
+  colorMode,
+  onColorModeChange,
+}: PeriodicTopToolbarProps) {
+  return (
+    /* Top toolbar: fixed height so switching Tableau ↔ Classement causes zero vertical shift */
+    <div className="flex h-10 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-panel px-4">
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="flex h-6 shrink-0 items-center">
+          <DualSwitch
+            leftLabel="Tableau"
+            rightLabel="Classement"
+            checked={viewMode === 'ranking'}
+            onCheckedChange={(isRanking) =>
+              onViewModeChange(isRanking ? 'ranking' : 'table')
+            }
+            ariaLabel="Basculer entre Tableau et Classement"
+          />
+        </div>
+
+        {viewMode === 'table' && (
+          <>
+            <span className="h-4 w-px shrink-0 bg-border" />
+
+            <div className="flex shrink-0 items-center gap-0.5">
+              {COLOR_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onColorModeChange(m.id)}
+                  className={cn(
+                    'h-6 shrink-0 whitespace-nowrap rounded-md px-2 text-[11px] font-medium',
+                    colorMode === m.id
+                      ? 'bg-accent text-foreground'
+                      : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface PeriodicFilterStripProps {
   categoryFilter: ElementCategory | 'all'
   onCategoryFilterChange: (cat: ElementCategory | 'all') => void
   onHoverCategory: (cat: ElementCategory | null) => void
@@ -29,13 +83,10 @@ interface PeriodicFilterBarProps {
   onResetFilters: () => void
   matchCount: number
   totalCount: number
+  rightSlot?: ReactNode
 }
 
-export function PeriodicFilterBar({
-  viewMode,
-  onViewModeChange,
-  colorMode,
-  onColorModeChange,
+export function PeriodicFilterStrip({
   categoryFilter,
   onCategoryFilterChange,
   onHoverCategory,
@@ -49,52 +100,10 @@ export function PeriodicFilterBar({
   onResetFilters,
   matchCount,
   totalCount,
-}: PeriodicFilterBarProps) {
+  rightSlot,
+}: PeriodicFilterStripProps) {
   return (
-    <>
-      {/* Top toolbar: fixed height so switching Tableau ↔ Classement causes zero vertical shift */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-panel px-4">
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-6 shrink-0 items-center">
-            <DualSwitch
-              leftLabel="Tableau"
-              rightLabel="Classement"
-              checked={viewMode === 'ranking'}
-              onCheckedChange={(isRanking) =>
-                onViewModeChange(isRanking ? 'ranking' : 'table')
-              }
-              ariaLabel="Basculer entre Tableau et Classement"
-            />
-          </div>
-
-          {viewMode === 'table' && (
-            <>
-              <span className="h-4 w-px shrink-0 bg-border" />
-
-              <div className="flex shrink-0 items-center gap-0.5">
-                {COLOR_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => onColorModeChange(m.id)}
-                    className={cn(
-                      'h-6 shrink-0 whitespace-nowrap rounded-md px-2 text-[11px] font-medium',
-                      colorMode === m.id
-                        ? 'bg-accent text-foreground'
-                        : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
-                    )}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Second strip: filters */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background px-4 py-1.5">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background px-4 py-1.5">
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
@@ -220,10 +229,12 @@ export function PeriodicFilterBar({
           </button>
         </div>
 
-        <span className="inline-block min-w-[56px] shrink-0 whitespace-nowrap text-right text-[10.5px] tabular-nums text-muted-foreground">
-          {matchCount} / {totalCount}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="inline-block min-w-[56px] shrink-0 whitespace-nowrap text-right text-[10.5px] tabular-nums text-muted-foreground">
+            {matchCount} / {totalCount}
+          </span>
+          {rightSlot}
+        </div>
       </div>
-    </>
   )
 }

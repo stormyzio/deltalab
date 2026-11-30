@@ -1,10 +1,13 @@
 import {
   ArrowLeftRight,
   Atom,
+  BatteryCharging,
   Beaker,
+  Blocks,
   Box,
   Database,
   Droplets,
+  EyeOff,
   FlaskConical,
   Gem,
   Grid3x3,
@@ -15,6 +18,7 @@ import {
   Share2,
 } from 'lucide-react'
 import type { CatalogSummary } from '../../shared/chemistry.ts'
+import { HIDDEN_FEATURES, HIDDEN_FEATURES_LIST } from '@/lib/feature-flags'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ChemVar } from '@/components/ui/chem-text'
@@ -29,6 +33,8 @@ export type AppView =
   | 'equations'
   | 'periodic'
   | 'radioactivity'
+  | 'cell'
+  | 'cohesion'
   | 'species'
   | 'solutions'
   | 'reactions'
@@ -143,6 +149,38 @@ export function Header({
           >
             <Radiation className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
             <span>Radioactivité</span>
+          </button>
+
+          {!HIDDEN_FEATURES.cell && (
+            <button
+              type="button"
+              onClick={() => onViewChange('cell')}
+              aria-current={activeView === 'cell' ? 'page' : undefined}
+              className={cn(
+                'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium',
+                activeView === 'cell'
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+              )}
+            >
+              <BatteryCharging className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+              <span>Pile</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onViewChange('cohesion')}
+            aria-current={activeView === 'cohesion' ? 'page' : undefined}
+            className={cn(
+              'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium',
+              activeView === 'cohesion'
+                ? 'bg-accent text-foreground'
+                : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+            )}
+          >
+            <Blocks className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+            <span>Cohésion</span>
           </button>
 
           <Separator orientation="vertical" className="mx-1.5 h-4 shrink-0" />
@@ -420,6 +458,56 @@ export function Header({
             </ul>
           </PopoverContent>
         </Popover>
+
+        {(() => {
+          const activeHidden = HIDDEN_FEATURES_LIST.filter((f) => HIDDEN_FEATURES[f.id])
+          if (activeHidden.length === 0) return null
+          return (
+            <Popover>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Fonctionnalités masquées"
+                    >
+                      <EyeOff className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Fonctionnalités masquées</TooltipContent>
+              </Tooltip>
+              <PopoverContent align="end" className="w-68 p-3 select-none">
+                <div className="flex items-center justify-between gap-2 pb-2">
+                  <span className="text-xs font-medium text-foreground">
+                    Fonctionnalités masquées
+                  </span>
+                  <span className="text-[10.5px] tabular-nums text-muted-foreground">
+                    {activeHidden.length}
+                  </span>
+                </div>
+                <Separator className="mb-2" />
+                <ul className="divide-y divide-border/40">
+                  {activeHidden.map((item) => (
+                    <li key={item.id} className="py-1.5 first:pt-0 last:pb-0">
+                      <p className="text-[11.5px] font-medium text-foreground">
+                        {item.labelFr}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground">
+                        {item.descriptionFr}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <Separator className="my-2" />
+                <p className="text-[10.5px] text-muted-foreground">
+                  Conservées dans le code, masquées pour l’instant.
+                </p>
+              </PopoverContent>
+            </Popover>
+          )
+        })()}
 
         <Button
           variant={mobilePanelOpen ? 'secondary' : 'ghost'}

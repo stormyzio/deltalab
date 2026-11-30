@@ -30,6 +30,7 @@ import {
 } from '@/lib/distillation-engine'
 import { findTitrationPairs } from '@/lib/titration-engine'
 import type { LabPresetDefinition, SavedWorkbenchRecord } from '@/lib/lab-presets'
+import { HIDDEN_FEATURES } from '@/lib/feature-flags'
 import { cn } from '@/lib/utils'
 import { ChemFormula } from '@/components/ui/chem-text'
 import {
@@ -1827,7 +1828,7 @@ export function LabCanvas({
         const { sources: distSources, receivers: distReceivers } =
           findDistillationPairs(flasks, speciesMap)
 
-        if (distillationSession) {
+        if (!HIDDEN_FEATURES.distillation && distillationSession) {
           const src = flasks.find((f) => f.id === distillationSession.sourceId) ?? null
           const recv = flasks.find((f) => f.id === distillationSession.receiverId) ?? null
           if (src && recv) {
@@ -1854,7 +1855,7 @@ export function LabCanvas({
           }
         }
 
-        if (titrationSession) {
+        if (!HIDDEN_FEATURES.titration && titrationSession) {
           const b = flasks.find((f) => f.id === titrationSession.buretteId) ?? null
           const a = flasks.find((f) => f.id === titrationSession.analyteId) ?? null
           if (!b || !a) return null
@@ -1876,10 +1877,11 @@ export function LabCanvas({
           )
         }
 
-        const hasTitrationPair = burettes.length > 0 && analytes.length > 0
-        const hasDistillBallon = distSources.some(
-          (s) => s.vessel.vesselType === 'round_bottom_flask',
-        )
+        const hasTitrationPair =
+          !HIDDEN_FEATURES.titration && burettes.length > 0 && analytes.length > 0
+        const hasDistillBallon =
+          !HIDDEN_FEATURES.distillation &&
+          distSources.some((s) => s.vessel.vesselType === 'round_bottom_flask')
         if (!hasTitrationPair && !hasDistillBallon) return null
 
         return (

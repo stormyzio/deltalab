@@ -14,6 +14,7 @@ import type {
   FullCatalogResponse,
 } from '../../shared/chemistry.ts'
 import type { ExternalDragItem } from '@/types/drag'
+import { getElementMassNumber } from '@/lib/chemistry-calc'
 import {
   CATEGORY_META,
   formatFrNumber,
@@ -22,8 +23,11 @@ import {
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Sup } from '@/components/ui/chem-text'
+import { ColumnPicker } from '@/components/ui/column-picker'
+import { useColumnVisibility } from '@/lib/column-visibility'
 import { InlineNumberInput } from '@/components/ui/inline-number-input'
 import { Slider, type SliderScaleStop } from '@/components/ui/slider'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 // Non-linear temperature track scale: gives generous precision around 0–20–100 °C
 // while compressing extreme temperatures (2000–6000 °C).
@@ -40,12 +44,25 @@ const PERIODIC_TEMP_SCALE_STOPS: SliderScaleStop[] = [
 ]
 import {
   type ColorOverlayMode,
+  DEFAULT_PERIODIC_RANKING_COLUMNS,
+  PERIODIC_RANKING_COLUMNS,
   type PeriodicViewMode,
   type RankingSortKey,
   type SortDir,
+  TILE_METRIC_OPTIONS,
+  type TileMetricId,
   computeMetricRanges,
 } from '@/components/periodic/periodic-helpers'
-import { PeriodicFilterBar } from '@/components/periodic/PeriodicFilterBar'
+
+const PERIODIC_RANKING_COL_OPTIONS = PERIODIC_RANKING_COLUMNS.map((c) => ({
+  id: c.id,
+  label: c.label,
+}))
+const PERIODIC_RANKING_ALL_IDS = PERIODIC_RANKING_COLUMNS.map((c) => c.id)
+import {
+  PeriodicFilterStrip,
+  PeriodicTopToolbar,
+} from '@/components/periodic/PeriodicFilterBar'
 import { PeriodicGridView } from '@/components/periodic/PeriodicGridView'
 import { PeriodicRankingTable } from '@/components/periodic/PeriodicRankingTable'
 import { PeriodicElementInspector } from '@/components/periodic/PeriodicElementInspector'
@@ -79,6 +96,7 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
   const [viewMode, setViewMode] = useState<PeriodicViewMode>('table')
   const [condensed, setCondensed] = useState(false)
   const [colorMode, setColorMode] = useState<ColorOverlayMode>('category')
+  const [tileMetric, setTileMetric] = useState<TileMetricId>('massNumber')
   const [temperatureC, setTemperatureC] = useState<number>(20)
   const [query, setQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -103,6 +121,16 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
   }
   const [sortKey, setSortKey] = useState<RankingSortKey>('atomicNumber')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const {
+    visibleIds: visibleRankingCols,
+    toggleColumn: toggleRankingCol,
+    resetColumns: resetRankingCols,
+    isDefault: isDefaultRankingCols,
+  } = useColumnVisibility(
+    'deltalab:cols:periodic:v1',
+    DEFAULT_PERIODIC_RANKING_COLUMNS,
+    PERIODIC_RANKING_ALL_IDS,
+  )
 
   const visibleElements = useMemo(
     () => (condensed ? elements.filter((el) => el.atomicNumber <= 18) : elements),
@@ -220,18 +248,32 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
           return a.nameFr.localeCompare(b.nameFr, 'fr') * mult
         case 'atomicMass':
           return (a.atomicMass - b.atomicMass) * mult
+        case 'massNumber':
+          return (
+            (getElementMassNumber(a.atomicNumber, a.atomicMass) -
+              getElementMassNumber(b.atomicNumber, b.atomicMass)) *
+            mult
+          )
         case 'electronegativity':
           return cmpNum(a.electronegativity, b.electronegativity)
         case 'atomicRadiusPm':
           return cmpNum(a.atomicRadiusPm, b.atomicRadiusPm)
+        case 'vdwRadiusPm':
+          return cmpNum(a.vdwRadiusPm, b.vdwRadiusPm)
         case 'ionizationEnergyKjMol':
           return cmpNum(a.ionizationEnergyKjMol, b.ionizationEnergyKjMol)
+        case 'electronAffinityKjMol':
+          return cmpNum(a.electronAffinityKjMol, b.electronAffinityKjMol)
         case 'meltingPointC':
           return cmpNum(a.meltingPointC, b.meltingPointC)
         case 'boilingPointC':
           return cmpNum(a.boilingPointC, b.boilingPointC)
         case 'densityGPerCm3':
           return cmpNum(a.densityGPerCm3, b.densityGPerCm3)
+        case 'valenceElectrons':
+          return (a.valenceElectrons - b.valenceElectrons) * mult
+        case 'block':
+          return a.block.localeCompare(b.block) * mult
         case 'discoveryYear':
           return cmpNum(a.discoveryYear ?? -1000, b.discoveryYear ?? -1000)
         default:
@@ -349,29 +391,44 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background select-none">
-      <PeriodicFilterBar
+      <PeriodicTopToolbar
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         colorMode={colorMode}
         onColorModeChange={setColorMode}
-        categoryFilter={categoryFilter}
-        onCategoryFilterChange={setCategoryFilter}
-        onHoverCategory={setHoveredCategory}
-        blockFilter={blockFilter}
-        onBlockFilterChange={setBlockFilter}
-        stateFilter={stateFilter}
-        onStateFilterChange={setStateFilter}
-        originFilter={originFilter}
-        onOriginFilterChange={setOriginFilter}
-        hasActiveFilters={hasActiveFilters}
-        onResetFilters={resetFilters}
-        matchCount={matchingZSet.size}
-        totalCount={visibleElements.length}
       />
 
-      {/* Main split: Periodic Grid / Ranking (left) + Element Inspector (right) */}
+      {/* Main split: Filters + Periodic Grid / Ranking (left) + Element Inspector (right) */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <PeriodicFilterStrip
+            categoryFilter={categoryFilter}
+            onCategoryFilterChange={setCategoryFilter}
+            onHoverCategory={setHoveredCategory}
+            blockFilter={blockFilter}
+            onBlockFilterChange={setBlockFilter}
+            stateFilter={stateFilter}
+            onStateFilterChange={setStateFilter}
+            originFilter={originFilter}
+            onOriginFilterChange={setOriginFilter}
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={resetFilters}
+            matchCount={matchingZSet.size}
+            totalCount={visibleElements.length}
+            rightSlot={
+              viewMode === 'ranking' ? (
+                <ColumnPicker
+                  columns={PERIODIC_RANKING_COL_OPTIONS}
+                  visibleIds={visibleRankingCols}
+                  onToggle={toggleRankingCol}
+                  onReset={resetRankingCols}
+                  isDefault={isDefaultRankingCols}
+                />
+              ) : null
+            }
+          />
+
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Floating pill toggle below filters (Complet vs Tableau condensé lycée) */}
           {viewMode === 'table' && (
             <div className="pointer-events-none absolute left-1/2 top-3 z-20 flex -translate-x-1/2 justify-center">
@@ -466,6 +523,7 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
                 periodHighlight={periodHighlight}
                 onTogglePeriod={(p) => setPeriodHighlight((prev) => (prev === p ? null : p))}
                 colorMode={colorMode}
+                tileMetric={tileMetric}
                 temperatureC={temperatureC}
                 metricRanges={metricRanges}
                 query={query}
@@ -482,14 +540,16 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
                 sortDir={sortDir}
                 onSort={toggleSort}
                 onSelectZ={setSelectedZ}
+                visibleColumns={visibleRankingCols}
               />
             )}
           </div>
 
-          {/* Floating bottom legend/controls in table mode (temperature slider or heatmap scale) */}
-          {showFloatingTableLegend && (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 justify-center">
-              {colorMode === 'state' ? (
+          {/* Floating bottom controls in table mode: temperature/heatmap legend + tile value selector */}
+          {viewMode === 'table' && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5">
+              {showFloatingTableLegend && (
+                colorMode === 'state' ? (
                 <div className="pointer-events-auto flex flex-nowrap items-center justify-center gap-3.5 rounded-xl border border-border bg-panel/95 px-3.5 py-2 shadow-2xl">
                   <div className="flex items-center gap-2.5">
                     <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">
@@ -598,9 +658,43 @@ export const PeriodicTablePage = memo(function PeriodicTablePage({
                     </span>
                   </div>
                 </div>
-              )}
+              ))}
+
+              <div
+                role="group"
+                aria-label="Valeur affichée sur chaque case"
+                className="pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-xl border border-border bg-panel/95 px-2 py-1 shadow-2xl"
+              >
+                <span className="px-1.5 text-[10.5px] font-medium text-muted-foreground">
+                  Valeur
+                </span>
+                {TILE_METRIC_OPTIONS.map((opt) => {
+                  const activeOpt = tileMetric === opt.id
+                  return (
+                    <Tooltip key={opt.id} delayDuration={300}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => setTileMetric(opt.id)}
+                          aria-pressed={activeOpt}
+                          className={cn(
+                            'h-6 shrink-0 whitespace-nowrap rounded-md px-2 text-[10.5px] font-medium',
+                            activeOpt
+                              ? 'bg-accent text-foreground'
+                              : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+                          )}
+                        >
+                          {opt.shortLabel}
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">{opt.labelFr}</TooltipContent>
+                    </Tooltip>
+                  )
+                })}
+              </div>
             </div>
           )}
+          </div>
         </div>
 
         {selectedElement && (

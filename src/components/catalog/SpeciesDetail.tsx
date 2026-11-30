@@ -1,4 +1,4 @@
-import { ArrowRight, Plus } from 'lucide-react'
+import { ArrowRight, ExternalLink, Plus } from 'lucide-react'
 import type {
   CatalogSpeciesRecord,
   FullCatalogResponse,
@@ -19,6 +19,7 @@ import {
   isPkaApplicable,
 } from '@/lib/chemistry-calc'
 import { describeWaterBehavior } from '@/lib/water-behavior'
+import { getSpeciesCohesionSummary } from '@/lib/solid-cohesion'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ChemFormula, ChemText, ChemVar } from '@/components/ui/chem-text'
@@ -50,6 +51,7 @@ export function SpeciesDetail({
   onJumpToSolution,
   onSpawn,
   onEditLewis,
+  onOpenInCohesion,
   onSpawnReactionSetup,
 }: {
   species: CatalogSpeciesRecord
@@ -59,6 +61,7 @@ export function SpeciesDetail({
   onJumpToSolution: (id: string) => void
   onSpawn: () => void
   onEditLewis: () => void
+  onOpenInCohesion?: (solidId: string, mode?: 'cohesion' | 'dissolution') => void
   onSpawnReactionSetup?: (setup: ReactionSpawnSetup) => void
 }) {
   const linkedSolution = catalog.solutions.find((sol) =>
@@ -82,6 +85,7 @@ export function SpeciesDetail({
   const notableBehaviors = extractNotableBehaviors(species.behaviors)
   const isIon = species.kind === 'ion'
   const waterBehavior = describeWaterBehavior(species)
+  const cohesionSummary = getSpeciesCohesionSummary(species)
 
   const kindLabel = SPECIES_KIND_LABEL[species.kind]
   const stateLabel = !isIon ? STATE_META[species.standardState].labelFr : null
@@ -412,6 +416,34 @@ export function SpeciesDetail({
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
             <ChemText value={waterBehavior.descriptionFr} />
           </p>
+        )}
+
+        {cohesionSummary && (
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-medium text-foreground">
+                {cohesionSummary.solidClassLabelFr}
+              </p>
+              <p className="truncate text-[10px] text-muted-foreground">
+                {cohesionSummary.interactionSummaryFr}
+              </p>
+            </div>
+            {onOpenInCohesion && cohesionSummary.showAction && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenInCohesion(
+                    cohesionSummary.cohesionSolidId,
+                    species.dissolutionProducts.length > 0 ? 'dissolution' : 'cohesion',
+                  )
+                }
+                className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[10.5px] font-medium text-zinc-200 hover:bg-accent hover:text-foreground"
+              >
+                <span>Cohésion 3D</span>
+                <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={1.6} />
+              </button>
+            )}
+          </div>
         )}
       </div>
 

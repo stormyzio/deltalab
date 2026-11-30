@@ -3,8 +3,11 @@ import type {
   ElementCategory,
   ElementRecord,
 } from '../../../shared/chemistry.ts'
+import { getElementMassNumber } from '@/lib/chemistry-calc'
 import {
   CATEGORY_META,
+  formatDensity,
+  formatElementTempC,
   formatFrNumber,
   getElementStateAtTemperature,
 } from '@/lib/chemistry-ui'
@@ -21,17 +24,225 @@ export type ColorOverlayMode =
   | 'density'
   | 'block'
 
+export type TileMetricId =
+  | 'massNumber'
+  | 'atomicMass'
+  | 'electronegativity'
+  | 'meltingPoint'
+  | 'boilingPoint'
+  | 'density'
+  | 'atomicRadius'
+  | 'ionization'
+  | 'discoveryYear'
+  | 'valence'
+  | 'none'
+
+export const TILE_METRIC_OPTIONS: Array<{
+  id: TileMetricId
+  shortLabel: string
+  labelFr: string
+}> = [
+  { id: 'massNumber', shortLabel: 'A', labelFr: 'Nombre de masse (A)' },
+  { id: 'atomicMass', shortLabel: 'M', labelFr: 'Masse atomique (g/mol)' },
+  { id: 'electronegativity', shortLabel: 'χ', labelFr: 'Électronégativité (Pauling)' },
+  { id: 'meltingPoint', shortLabel: 'T. fus.', labelFr: 'Température de fusion (°C)' },
+  { id: 'boilingPoint', shortLabel: 'T. éb.', labelFr: 'Température d’ébullition (°C)' },
+  { id: 'density', shortLabel: 'Densité', labelFr: 'Masse volumique' },
+  { id: 'atomicRadius', shortLabel: 'Rayon', labelFr: 'Rayon atomique (pm)' },
+  { id: 'ionization', shortLabel: 'E. ion.', labelFr: 'Énergie d’ionisation (kJ/mol)' },
+  { id: 'discoveryYear', shortLabel: 'Année', labelFr: 'Année de découverte' },
+  { id: 'valence', shortLabel: 'Valence', labelFr: 'Électrons de valence' },
+  { id: 'none', shortLabel: 'Aucune', labelFr: 'Masquer la valeur' },
+]
+
+export function formatTileMetricValue(
+  el: ElementRecord,
+  metric: TileMetricId,
+): string | null {
+  switch (metric) {
+    case 'none':
+      return null
+    case 'massNumber':
+      return String(getElementMassNumber(el.atomicNumber, el.atomicMass))
+    case 'atomicMass':
+      return formatFrNumber(el.atomicMass, el.atomicMass >= 100 ? 1 : 2)
+    case 'electronegativity':
+      return el.electronegativity !== null
+        ? formatFrNumber(el.electronegativity, 2)
+        : '—'
+    case 'meltingPoint':
+      return el.meltingPointC !== null
+        ? `${formatFrNumber(Math.round(el.meltingPointC), 0)}°`
+        : '—'
+    case 'boilingPoint':
+      return el.boilingPointC !== null
+        ? `${formatFrNumber(Math.round(el.boilingPointC), 0)}°`
+        : '—'
+    case 'density':
+      if (el.densityGPerCm3 === null || el.densityGPerCm3 <= 0) return '—'
+      return el.densityGPerCm3 < 0.05
+        ? `${formatFrNumber(el.densityGPerCm3 * 1000, 1)} g/L`
+        : formatFrNumber(el.densityGPerCm3, el.densityGPerCm3 >= 10 ? 1 : 2)
+    case 'atomicRadius':
+      return el.atomicRadiusPm !== null ? `${el.atomicRadiusPm} pm` : '—'
+    case 'ionization':
+      return el.ionizationEnergyKjMol !== null
+        ? `${Math.round(el.ionizationEnergyKjMol)}`
+        : '—'
+    case 'discoveryYear':
+      return el.discoveryYear !== null ? String(el.discoveryYear) : 'Antiq.'
+    case 'valence':
+      return `${el.valenceElectrons} e⁻`
+    default:
+      return null
+  }
+}
+
 export type RankingSortKey =
   | 'atomicNumber'
   | 'name'
   | 'atomicMass'
+  | 'massNumber'
   | 'electronegativity'
   | 'atomicRadiusPm'
+  | 'vdwRadiusPm'
   | 'ionizationEnergyKjMol'
+  | 'electronAffinityKjMol'
   | 'meltingPointC'
   | 'boilingPointC'
   | 'densityGPerCm3'
+  | 'valenceElectrons'
+  | 'block'
   | 'discoveryYear'
+
+export interface PeriodicRankingColumnDef {
+  id: string
+  label: string
+  sortKey?: RankingSortKey
+  align?: 'left' | 'right'
+  widthClass: string
+}
+
+export const PERIODIC_RANKING_COLUMNS: PeriodicRankingColumnDef[] = [
+  {
+    id: 'configuration',
+    label: 'Configuration',
+    align: 'left',
+    widthClass: 'min-w-[148px]',
+  },
+  {
+    id: 'atomicMass',
+    label: 'Masse atomique',
+    sortKey: 'atomicMass',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'massNumber',
+    label: 'Nombre A',
+    sortKey: 'massNumber',
+    align: 'right',
+    widthClass: 'w-20',
+  },
+  {
+    id: 'electronegativity',
+    label: 'χ (Pauling)',
+    sortKey: 'electronegativity',
+    align: 'right',
+    widthClass: 'w-20',
+  },
+  {
+    id: 'atomicRadiusPm',
+    label: 'Rayon at.',
+    sortKey: 'atomicRadiusPm',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'vdwRadiusPm',
+    label: 'Rayon VdW',
+    sortKey: 'vdwRadiusPm',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'ionizationEnergyKjMol',
+    label: 'E. ionisation',
+    sortKey: 'ionizationEnergyKjMol',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'electronAffinityKjMol',
+    label: 'Aff. électr.',
+    sortKey: 'electronAffinityKjMol',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'meltingPointC',
+    label: 'T. fusion',
+    sortKey: 'meltingPointC',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'boilingPointC',
+    label: 'T. ébullition',
+    sortKey: 'boilingPointC',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'densityGPerCm3',
+    label: 'Densité',
+    sortKey: 'densityGPerCm3',
+    align: 'right',
+    widthClass: 'w-24',
+  },
+  {
+    id: 'valenceElectrons',
+    label: 'Valence',
+    sortKey: 'valenceElectrons',
+    align: 'right',
+    widthClass: 'w-20',
+  },
+  {
+    id: 'block',
+    label: 'Bloc',
+    sortKey: 'block',
+    align: 'right',
+    widthClass: 'w-16',
+  },
+  {
+    id: 'discoveryYear',
+    label: 'Découverte',
+    sortKey: 'discoveryYear',
+    align: 'right',
+    widthClass: 'w-24 pr-4',
+  },
+]
+
+export const DEFAULT_PERIODIC_RANKING_COLUMNS = [
+  'configuration',
+  'atomicMass',
+  'electronegativity',
+  'atomicRadiusPm',
+  'ionizationEnergyKjMol',
+  'meltingPointC',
+  'densityGPerCm3',
+  'discoveryYear',
+]
+
+export function formatRankingCellDensity(el: ElementRecord): string {
+  return el.densityGPerCm3 !== null
+    ? formatDensity(el.densityGPerCm3, el.defaultState)
+    : '—'
+}
+
+export function formatRankingCellTemp(t: number | null): string {
+  return formatElementTempC(t)
+}
 
 export type SortDir = 'asc' | 'desc'
 

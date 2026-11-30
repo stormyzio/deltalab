@@ -20,6 +20,7 @@ import {
 import type { ExternalDragItem } from '@/types/drag'
 import { api } from '@/lib/api'
 import { buildCanonicalSignature } from '@/lib/chemistry-calc'
+import { HIDDEN_FEATURES } from '@/lib/feature-flags'
 import {
   loadLocalWorkspace,
   saveLocalWorkspace,
@@ -54,6 +55,11 @@ import {
   type RadioactivityJumpRequest,
   RadioactivityPage,
 } from '@/components/RadioactivityPage'
+import { ElectrochemicalCellPage } from '@/components/ElectrochemicalCellPage'
+import {
+  type CohesionJumpRequest,
+  CohesionPage,
+} from '@/components/CohesionPage'
 import { ToolboxDock } from '@/components/ToolboxDock'
 import type { CatalogSection, ReactionSpawnSetup } from '@/components/catalog/CatalogShared'
 
@@ -117,6 +123,9 @@ export default function App() {
   const [radioactivityJumpTarget, setRadioactivityJumpTarget] =
     useState<RadioactivityJumpRequest | null>(null)
   const radioactivityJumpNonceRef = useRef(0)
+  const [cohesionJumpTarget, setCohesionJumpTarget] =
+    useState<CohesionJumpRequest | null>(null)
+  const cohesionJumpNonceRef = useRef(0)
 
   const catalog = useMemo<FullCatalogResponse | null>(() => {
     if (!serverCatalog) return null
@@ -440,7 +449,9 @@ export default function App() {
     })
   }, [])
 
-  const handleViewChange = useCallback((next: AppView) => {
+  const handleViewChange = useCallback((nextView: AppView) => {
+    const next: AppView =
+      nextView === 'cell' && HIDDEN_FEATURES.cell ? 'workbench' : nextView
     setActiveView(next)
     setVisitedViews((prev) => {
       if (prev.has(next)) return prev
@@ -470,7 +481,11 @@ export default function App() {
                         ? '#tableau'
                         : next === 'radioactivity'
                           ? '#radioactivite'
-                          : ''
+                          : next === 'cell'
+                            ? '#pile'
+                            : next === 'cohesion'
+                              ? '#cohesion'
+                              : ''
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash || window.location.pathname)
     }
@@ -696,6 +711,20 @@ export default function App() {
       }
       setMobilePanelOpen(false)
       handleViewChange('lewis')
+    },
+    [handleViewChange],
+  )
+
+  const handleOpenInCohesion = useCallback(
+    (solidId: string, mode?: 'cohesion' | 'dissolution') => {
+      cohesionJumpNonceRef.current += 1
+      setCohesionJumpTarget({
+        solidId,
+        mode,
+        nonce: cohesionJumpNonceRef.current,
+      })
+      setMobilePanelOpen(false)
+      handleViewChange('cohesion')
     },
     [handleViewChange],
   )
@@ -1014,6 +1043,7 @@ export default function App() {
                   onSpawnReactionSetup={handleCatalogSpawnReaction}
                   onOpenInLewisBuilder={handleCatalogOpenLewis}
                   onOpenElementInPeriodic={handleOpenElementInPeriodic}
+                  onOpenInCohesion={handleOpenInCohesion}
                 />
               </div>
             )}
@@ -1051,6 +1081,37 @@ export default function App() {
                   jumpTarget={radioactivityJumpTarget}
                   active={activeView === 'radioactivity'}
                   onOpenElementInPeriodic={handleOpenElementInPeriodic}
+                />
+              </div>
+            )}
+
+            {!HIDDEN_FEATURES.cell && visitedViews.has('cell') && (
+              <div
+                className={
+                  activeView === 'cell'
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    : 'hidden'
+                }
+              >
+                <ElectrochemicalCellPage
+                  catalog={catalog}
+                  active={activeView === 'cell'}
+                />
+              </div>
+            )}
+
+            {visitedViews.has('cohesion') && (
+              <div
+                className={
+                  activeView === 'cohesion'
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    : 'hidden'
+                }
+              >
+                <CohesionPage
+                  catalog={catalog}
+                  jumpTarget={cohesionJumpTarget}
+                  active={activeView === 'cohesion'}
                 />
               </div>
             )}

@@ -13,6 +13,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import {
   type ColorOverlayMode,
   type PeriodicMetricRanges,
+  type TileMetricId,
+  formatTileMetricValue,
   getElementTileVisual,
 } from './periodic-helpers'
 
@@ -43,6 +45,7 @@ interface PeriodicGridViewProps {
   periodHighlight: number | null
   onTogglePeriod: (p: number) => void
   colorMode: ColorOverlayMode
+  tileMetric: TileMetricId
   temperatureC: number
   metricRanges: PeriodicMetricRanges
   query: string
@@ -66,6 +69,7 @@ export function PeriodicGridView({
   periodHighlight,
   onTogglePeriod,
   colorMode,
+  tileMetric,
   temperatureC,
   metricRanges,
   query,
@@ -133,6 +137,15 @@ export function PeriodicGridView({
 
     const visual = getElementTileVisual(el, colorMode, temperatureC, metricRanges)
     const massNumber = getElementMassNumber(el.atomicNumber, el.atomicMass)
+    const primaryMetricText = formatTileMetricValue(el, tileMetric)
+    const isDuplicateOverlayMetric =
+      (colorMode === 'electronegativity' && tileMetric === 'electronegativity') ||
+      (colorMode === 'radius' && tileMetric === 'atomicRadius') ||
+      (colorMode === 'ionization' && tileMetric === 'ionization') ||
+      (colorMode === 'melting' && tileMetric === 'meltingPoint') ||
+      (colorMode === 'density' && tileMetric === 'density')
+    const showSecondaryOverlay =
+      colorMode !== 'category' && Boolean(visual.metricText) && !isDuplicateOverlayMetric
     const hasOverlayTint = Boolean(visual.bg)
     const tileStyle = {
       gridRow: actualGridRow,
@@ -214,21 +227,21 @@ export function PeriodicGridView({
               </span>
             </div>
 
-            {/* Bottom-left: nucleon number A · Bottom-right: active overlay metric */}
+            {/* Bottom-left: user-chosen atom metric · Bottom-right: active overlay metric */}
             <div className="flex w-full items-baseline justify-between gap-0.5 leading-none">
               <span
                 className={cn(
-                  'shrink-0 tabular-nums',
+                  'min-w-0 truncate tabular-nums',
                   large ? 'text-[9.5px]' : 'text-[8px]',
                   isExact ? 'text-sky-200/85' : 'text-muted-foreground/85',
                 )}
               >
-                {massNumber}
+                {primaryMetricText ?? ''}
               </span>
-              {colorMode !== 'category' && visual.metricText && (
+              {showSecondaryOverlay && (
                 <span
                   className={cn(
-                    'min-w-0 truncate text-right tabular-nums',
+                    'min-w-0 shrink-0 truncate text-right tabular-nums',
                     large ? 'text-[9px]' : 'text-[7.5px]',
                     isExact ? 'text-sky-200/85' : 'text-muted-foreground/90',
                   )}
@@ -257,7 +270,7 @@ export function PeriodicGridView({
 
   if (condensed) {
     return (
-      <div className="flex min-h-full flex-col items-center justify-center px-4 pb-16 pt-14 xl:px-8">
+      <div className="flex min-h-full flex-col items-center justify-center px-4 pb-24 pt-14 xl:px-8">
         <div className="w-full max-w-[820px]">
           {/* Condensed group headers (1, 2, 13..18) */}
           <div className="mb-1.5 grid grid-cols-[24px_repeat(8,minmax(0,1fr))] gap-1.5">
@@ -323,7 +336,7 @@ export function PeriodicGridView({
   }
 
   return (
-    <div className="flex min-h-full min-w-[980px] flex-col items-center justify-center px-4 pb-14 pt-12 xl:px-6">
+    <div className="flex min-h-full min-w-[980px] flex-col items-center justify-center px-4 pb-24 pt-12 xl:px-6">
       <div className="w-full max-w-[1400px]">
         {/* Group headers 1..18 */}
         <div className="mb-1 grid grid-cols-[20px_repeat(18,minmax(0,1fr))] gap-1">

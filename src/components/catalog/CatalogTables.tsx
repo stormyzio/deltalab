@@ -7,19 +7,25 @@ import type {
   VesselRecord,
 } from '../../../shared/chemistry.ts'
 import {
+  PH_CHAR_LABEL,
   REACTION_CATEGORY_LABEL,
   SPECIES_KIND_LABEL,
   STATE_META,
   formatCapacityMl,
+  formatDensity,
   formatFrNumber,
 } from '@/lib/chemistry-ui'
+import { formatChargeLabel } from '@/lib/chemistry-calc'
 import { describeWaterBehavior } from '@/lib/water-behavior'
 import { cn } from '@/lib/utils'
-import { ChemFormula } from '@/components/ui/chem-text'
+import { ChemFormula, ChemText } from '@/components/ui/chem-text'
+import { DEFAULT_SPECIES_COLUMNS, SPECIES_COLUMNS } from '@/lib/column-visibility'
 import { InfiniteScrollSentinel } from '@/components/ui/infinite-scroll-sentinel'
 import { VesselArtwork } from '@/components/VesselArtwork'
 import { type ReactionSpawnSetup, type SortDir, SortTh } from './CatalogShared'
 export { ReactionConstantsTables } from './ReactionConstantsTables'
+
+const FALLBACK_SPECIES_COLS = new Set(DEFAULT_SPECIES_COLUMNS)
 
 export function SpeciesCatalogTable({
   displayedSpecies,
@@ -31,6 +37,7 @@ export function SpeciesCatalogTable({
   onSelect,
   onLoadMore,
   scrollRootRef,
+  visibleColumns = FALLBACK_SPECIES_COLS,
 }: {
   displayedSpecies: CatalogSpeciesRecord[]
   totalFilteredCount: number
@@ -41,18 +48,153 @@ export function SpeciesCatalogTable({
   onSelect: (id: string) => void
   onLoadMore: () => void
   scrollRootRef?: RefObject<HTMLElement | null>
+  visibleColumns?: Set<string>
 }) {
+  const activeCols = SPECIES_COLUMNS.filter((c) => visibleColumns.has(c.id))
+
+  const renderSpeciesCell = (sp: CatalogSpeciesRecord, colId: string) => {
+    switch (colId) {
+      case 'kind':
+        return (
+          <span className="text-muted-foreground">
+            {sp.families[0] ?? SPECIES_KIND_LABEL[sp.kind]}
+          </span>
+        )
+      case 'mass':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatFrNumber(sp.molarMass, 2)} g/mol
+          </span>
+        )
+      case 'solubility': {
+        const wb = describeWaterBehavior(sp)
+        return (
+          <span
+            className={cn(
+              'text-[10.5px] tabular-nums',
+              wb.isEffectivelySoluble ? 'text-zinc-200' : 'text-muted-foreground',
+            )}
+          >
+            {wb.tierLabel}
+            {wb.valueLabel && (
+              <span className="ml-1.5 text-muted-foreground">{wb.valueLabel}</span>
+            )}
+          </span>
+        )
+      }
+      case 'dissolution':
+        return (
+          <span className="text-[11px] text-muted-foreground">
+            {sp.dissolutionProducts.length > 0
+              ? sp.dissolutionProducts.map((p, idx) => (
+                  <span key={p.speciesId}>
+                    {idx > 0 && ' + '}
+                    {p.stoichiometry > 1 ? `${p.stoichiometry} ` : ''}
+                    <ChemFormula value={p.displayFormula} />
+                  </span>
+                ))
+              : '—'}
+          </span>
+        )
+      case 'meltingPointC':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {sp.meltingPointC !== null ? `${formatFrNumber(sp.meltingPointC, 1)} °C` : '—'}
+          </span>
+        )
+      case 'boilingPointC':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {sp.boilingPointC !== null ? `${formatFrNumber(sp.boilingPointC, 1)} °C` : '—'}
+          </span>
+        )
+      case 'densityGPerCm3':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {sp.densityGPerCm3 !== null ? (
+              <ChemText value={formatDensity(sp.densityGPerCm3, sp.standardState)} />
+            ) : (
+              '—'
+            )}
+          </span>
+        )
+      case 'charge':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {sp.charge === 0 ? '0' : formatChargeLabel(sp.charge)}
+          </span>
+        )
+      case 'state':
+        return (
+          <span className="text-[11px] text-muted-foreground">
+            {sp.kind === 'ion' ? 'En sol.' : STATE_META[sp.standardState].labelFr}
+          </span>
+        )
+      case 'phCharacter':
+        return (
+          <span className="text-[11px] text-muted-foreground">
+            {PH_CHAR_LABEL[sp.phCharacter] ?? sp.phCharacter}
+          </span>
+        )
+      case 'casNumber':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {sp.casNumber ?? '—'}
+          </span>
+        )
+      case 'popularity':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {sp.popularity}
+          </span>
+        )
+      default:
+        return '—'
+    }
+  }
+
   return (
     <>
-      <table className="w-full table-fixed border-collapse text-left text-xs">
+      <table className="w-full min-w-max border-collapse text-left text-xs">
         <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
           <tr>
-            <SortTh label="Formule" activeKey={sortKey} colKey="formula" dir={sortDir} onSort={onSort} className="w-[15%] pl-4 pr-4" />
-            <SortTh label="Nom" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="w-[26%] px-4" />
-            <SortTh label="Type" activeKey={sortKey} colKey="kind" dir={sortDir} onSort={onSort} className="hidden w-[15%] px-4 md:table-cell" />
-            <SortTh label="Masse" activeKey={sortKey} colKey="mass" dir={sortDir} onSort={onSort} align="right" className="hidden w-[12%] pl-4 pr-6 sm:table-cell" />
-            <SortTh label={<>Solubilité <ChemFormula value="H2O" /></>} activeKey={sortKey} colKey="solubility" dir={sortDir} onSort={onSort} className="hidden w-[17%] px-4 lg:table-cell" />
-            <th className="hidden w-[15%] whitespace-nowrap py-2 pl-4 pr-4 font-medium xl:table-cell">En solution</th>
+            <SortTh label="Formule" activeKey={sortKey} colKey="formula" dir={sortDir} onSort={onSort} className="w-36 pl-4 pr-4" />
+            <SortTh label="Nom" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="min-w-[200px] px-4" />
+            {activeCols.map((col, idx) => {
+              const isLast = idx === activeCols.length - 1
+              const headerLabel =
+                col.id === 'solubility' ? (
+                  <>
+                    Solubilité <ChemFormula value="H2O" />
+                  </>
+                ) : (
+                  col.label
+                )
+              return col.sortKey ? (
+                <SortTh
+                  key={col.id}
+                  label={headerLabel}
+                  activeKey={sortKey}
+                  colKey={col.sortKey}
+                  dir={sortDir}
+                  onSort={onSort}
+                  align={col.align}
+                  className={cn(col.widthClass, isLast && 'pr-4')}
+                />
+              ) : (
+                <th
+                  key={col.id}
+                  className={cn(
+                    'whitespace-nowrap px-3 py-2 font-medium',
+                    col.align === 'right' && 'text-right',
+                    col.widthClass,
+                    isLast && 'pr-4',
+                  )}
+                >
+                  {headerLabel}
+                </th>
+              )
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-border/50">
@@ -65,7 +207,7 @@ export function SpeciesCatalogTable({
                 onClick={() => onSelect(sp.id)}
                 className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
               >
-                <td className="overflow-hidden whitespace-nowrap py-2.5 pl-4 pr-4 font-medium text-foreground">
+                <td className="whitespace-nowrap py-2.5 pl-4 pr-4 font-medium text-foreground">
                   <div className="flex min-w-0 items-center gap-1.5">
                     {dotColor && (
                       <span
@@ -83,50 +225,21 @@ export function SpeciesCatalogTable({
                     )}
                   </div>
                 </td>
-                <td className="overflow-hidden px-4 py-2.5 text-zinc-200">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{sp.nameFr}</span>
-                  </div>
+                <td className="max-w-[260px] truncate px-4 py-2.5 text-zinc-200">
+                  {sp.nameFr}
                 </td>
-                <td className="hidden truncate px-4 py-2.5 text-muted-foreground md:table-cell">
-                  {sp.families[0] ?? SPECIES_KIND_LABEL[sp.kind]}
-                </td>
-                <td className="hidden whitespace-nowrap py-2.5 pl-4 pr-6 text-right text-[11px] tabular-nums text-muted-foreground sm:table-cell">
-                  {formatFrNumber(sp.molarMass, 2)} g/mol
-                </td>
-                <td className="hidden truncate px-4 py-2.5 lg:table-cell">
-                  {(() => {
-                    const wb = describeWaterBehavior(sp)
-                    return (
-                      <span
-                        className={cn(
-                          'text-[10.5px] tabular-nums',
-                          wb.isEffectivelySoluble
-                            ? 'text-zinc-200'
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        {wb.tierLabel}
-                        {wb.valueLabel && (
-                          <span className="ml-1.5 text-muted-foreground">
-                            {wb.valueLabel}
-                          </span>
-                        )}
-                      </span>
-                    )
-                  })()}
-                </td>
-                <td className="hidden truncate py-2.5 pl-4 pr-4 text-[11px] text-muted-foreground xl:table-cell">
-                  {sp.dissolutionProducts.length > 0
-                    ? sp.dissolutionProducts.map((p, idx) => (
-                        <span key={p.speciesId}>
-                          {idx > 0 && ' + '}
-                          {p.stoichiometry > 1 ? `${p.stoichiometry} ` : ''}
-                          <ChemFormula value={p.displayFormula} />
-                        </span>
-                      ))
-                    : '—'}
-                </td>
+                {activeCols.map((col, idx) => (
+                  <td
+                    key={col.id}
+                    className={cn(
+                      'whitespace-nowrap px-3 py-2.5',
+                      col.align === 'right' && 'text-right',
+                      idx === activeCols.length - 1 && 'pr-4',
+                    )}
+                  >
+                    {renderSpeciesCell(sp, col.id)}
+                  </td>
+                ))}
               </tr>
             )
           })}

@@ -8,8 +8,11 @@ import { formatFrNumber } from '@/lib/chemistry-ui'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ChemText, Sup } from '@/components/ui/chem-text'
+import { ALLOY_COLUMNS, DEFAULT_ALLOY_COLUMNS } from '@/lib/column-visibility'
 import { SolidBlockArtwork } from '@/components/SolidBlockArtwork'
 import { type SortDir, SortTh } from './CatalogShared'
+
+const FALLBACK_ALLOY_COLS = new Set(DEFAULT_ALLOY_COLUMNS)
 
 export function AlloysCatalogTable({
   alloys,
@@ -19,6 +22,7 @@ export function AlloysCatalogTable({
   onSort,
   onSelect,
   onSpawnAlloy,
+  visibleColumns = FALLBACK_ALLOY_COLS,
 }: {
   alloys: AlloyRecord[]
   selectedAlloyId: string | null
@@ -27,9 +31,58 @@ export function AlloysCatalogTable({
   onSort: (k: string) => void
   onSelect: (id: string) => void
   onSpawnAlloy?: (alloy: AlloyRecord) => void
+  visibleColumns?: Set<string>
 }) {
+  const activeCols = ALLOY_COLUMNS.filter((c) => visibleColumns.has(c.id))
+
+  const renderAlloyCell = (al: AlloyRecord, colId: string) => {
+    switch (colId) {
+      case 'family':
+        return <span className="text-muted-foreground">{al.familyFr}</span>
+      case 'composition':
+        return (
+          <span className="text-[11px] tabular-nums text-zinc-300">
+            {al.components
+              .filter((c) => c.typicalPct > 0)
+              .slice(0, 4)
+              .map(
+                (c) =>
+                  `${c.symbol} ${formatFrNumber(c.typicalPct, c.typicalPct < 5 ? 1 : 0)}%`,
+              )
+              .join(' · ')}
+          </span>
+        )
+      case 'density':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatFrNumber(al.densityGPerCm3, 2)} g/cm<Sup>3</Sup>
+          </span>
+        )
+      case 'melting':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {al.meltingPointC !== null ? `${formatFrNumber(al.meltingPointC, 0)} °C` : '—'}
+          </span>
+        )
+      case 'componentCount':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {al.components.filter((c) => c.typicalPct > 0).length}
+          </span>
+        )
+      case 'uses':
+        return (
+          <span className="block max-w-[260px] truncate text-[11px] text-muted-foreground">
+            {al.usesFr}
+          </span>
+        )
+      default:
+        return '—'
+    }
+  }
+
   return (
-    <table className="w-full table-fixed border-collapse text-left text-xs">
+    <table className="w-full min-w-max border-collapse text-left text-xs">
       <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
         <tr>
           <SortTh
@@ -38,37 +91,33 @@ export function AlloysCatalogTable({
             colKey="name"
             dir={sortDir}
             onSort={onSort}
-            className="w-[27%] pl-4 pr-4"
+            className="min-w-[210px] pl-4 pr-4"
           />
-          <SortTh
-            label="Famille"
-            activeKey={sortKey}
-            colKey="family"
-            dir={sortDir}
-            onSort={onSort}
-            className="hidden w-[18%] px-4 md:table-cell"
-          />
-          <th className="w-[25%] whitespace-nowrap px-4 py-2 font-medium">
-            Composition typique
-          </th>
-          <SortTh
-            label="Densité"
-            activeKey={sortKey}
-            colKey="density"
-            dir={sortDir}
-            onSort={onSort}
-            align="right"
-            className="hidden w-[12%] pl-4 pr-5 sm:table-cell"
-          />
-          <SortTh
-            label="Fusion"
-            activeKey={sortKey}
-            colKey="melting"
-            dir={sortDir}
-            onSort={onSort}
-            align="right"
-            className="hidden w-[10%] px-3 lg:table-cell"
-          />
+          {activeCols.map((col) =>
+            col.sortKey ? (
+              <SortTh
+                key={col.id}
+                label={col.label}
+                activeKey={sortKey}
+                colKey={col.sortKey}
+                dir={sortDir}
+                onSort={onSort}
+                align={col.align}
+                className={col.widthClass}
+              />
+            ) : (
+              <th
+                key={col.id}
+                className={cn(
+                  'whitespace-nowrap px-3 py-2 font-medium',
+                  col.align === 'right' && 'text-right',
+                  col.widthClass,
+                )}
+              >
+                {col.label}
+              </th>
+            ),
+          )}
           <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
         </tr>
       </thead>
@@ -81,7 +130,7 @@ export function AlloysCatalogTable({
               onClick={() => onSelect(al.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="overflow-hidden py-2.5 pl-4 pr-4 font-medium text-foreground">
+              <td className="whitespace-nowrap py-2.5 pl-4 pr-4 font-medium text-foreground">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/20"
@@ -92,25 +141,17 @@ export function AlloysCatalogTable({
                   </span>
                 </div>
               </td>
-              <td className="hidden truncate px-4 py-2.5 text-muted-foreground md:table-cell">
-                {al.familyFr}
-              </td>
-              <td className="truncate px-4 py-2.5 text-[11px] tabular-nums text-zinc-300">
-                {al.components
-                  .filter((c) => c.typicalPct > 0)
-                  .slice(0, 4)
-                  .map(
-                    (c) =>
-                      `${c.symbol} ${formatFrNumber(c.typicalPct, c.typicalPct < 5 ? 1 : 0)}%`,
-                  )
-                  .join(' · ')}
-              </td>
-              <td className="hidden whitespace-nowrap py-2.5 pl-4 pr-5 text-right text-[11px] tabular-nums text-muted-foreground sm:table-cell">
-                {formatFrNumber(al.densityGPerCm3, 2)} g/cm<Sup>3</Sup>
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2.5 text-right text-[11px] tabular-nums text-muted-foreground lg:table-cell">
-                {al.meltingPointC !== null ? `${formatFrNumber(al.meltingPointC, 0)} °C` : '—'}
-              </td>
+              {activeCols.map((col) => (
+                <td
+                  key={col.id}
+                  className={cn(
+                    'whitespace-nowrap px-3 py-2.5',
+                    col.align === 'right' && 'text-right',
+                  )}
+                >
+                  {renderAlloyCell(al, col.id)}
+                </td>
+              ))}
               <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right">
                 {onSpawnAlloy && (
                   <button

@@ -18,6 +18,7 @@ import {
   type LabPresetDefinition,
   type SavedWorkbenchRecord,
 } from '@/lib/lab-presets'
+import { HIDDEN_FEATURES } from '@/lib/feature-flags'
 import { formatRelativeSavedTime, summarizeWorkbenchNodes } from '@/lib/workbench-io'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -66,6 +67,14 @@ export function LabPresetsPopover({
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const visiblePresets = LAB_TP_PRESETS.filter(
+    (p) =>
+      !(HIDDEN_FEATURES.titration && (p.autoTitration || p.categoryFr === 'Titrage')) &&
+      !(
+        HIDDEN_FEATURES.distillation &&
+        (p.autoDistillation || p.categoryFr === 'Distillation')
+      ),
+  )
   const editInputRef = useRef<HTMLInputElement>(null)
 
   const currentNodeCount = currentNodes.length
@@ -185,7 +194,7 @@ export function LabPresetsPopover({
               >
                 TP guidés
                 <span className="ml-1.5 text-[10.5px] tabular-nums text-muted-foreground">
-                  {LAB_TP_PRESETS.length}
+                  {visiblePresets.length}
                 </span>
               </button>
             </div>
@@ -482,7 +491,7 @@ export function LabPresetsPopover({
           ) : (
             <div className="max-h-[58vh] overflow-y-auto p-3">
               <ul className="divide-y divide-border/40">
-                {LAB_TP_PRESETS.map((preset) => (
+                {visiblePresets.map((preset) => (
                   <li key={preset.id} className="py-1 first:pt-0 last:pb-0">
                     <button
                       type="button"

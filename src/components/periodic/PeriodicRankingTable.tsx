@@ -1,14 +1,20 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { ElementRecord } from '../../../shared/chemistry.ts'
+import { getElementMassNumber } from '@/lib/chemistry-calc'
 import {
   CATEGORY_META,
-  formatDensity,
-  formatElementTempC,
   formatFrNumber,
 } from '@/lib/chemistry-ui'
 import { cn } from '@/lib/utils'
 import { ChemText } from '@/components/ui/chem-text'
-import type { RankingSortKey, SortDir } from './periodic-helpers'
+import {
+  DEFAULT_PERIODIC_RANKING_COLUMNS,
+  PERIODIC_RANKING_COLUMNS,
+  type RankingSortKey,
+  type SortDir,
+  formatRankingCellDensity,
+  formatRankingCellTemp,
+} from './periodic-helpers'
 
 function RankTh({
   label,
@@ -68,7 +74,10 @@ interface PeriodicRankingTableProps {
   sortDir: SortDir
   onSort: (k: RankingSortKey) => void
   onSelectZ: (z: number) => void
+  visibleColumns?: Set<string>
 }
+
+const FALLBACK_RANKING_COLS = new Set(DEFAULT_PERIODIC_RANKING_COLUMNS)
 
 export function PeriodicRankingTable({
   elements,
@@ -78,22 +87,141 @@ export function PeriodicRankingTable({
   sortDir,
   onSort,
   onSelectZ,
+  visibleColumns = FALLBACK_RANKING_COLS,
 }: PeriodicRankingTableProps) {
+  const activeCols = PERIODIC_RANKING_COLUMNS.filter((c) => visibleColumns.has(c.id))
+
+  const renderCell = (el: ElementRecord, colId: string) => {
+    switch (colId) {
+      case 'configuration':
+        return (
+          <span className="text-[10.5px] text-muted-foreground">
+            {el.electronConfiguration}
+          </span>
+        )
+      case 'atomicMass':
+        return (
+          <span className="text-[11px] tabular-nums text-zinc-200">
+            {formatFrNumber(el.atomicMass, 3)}
+          </span>
+        )
+      case 'massNumber':
+        return (
+          <span className="text-[11px] tabular-nums text-zinc-200">
+            {getElementMassNumber(el.atomicNumber, el.atomicMass)}
+          </span>
+        )
+      case 'electronegativity':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.electronegativity !== null ? formatFrNumber(el.electronegativity, 2) : '—'}
+          </span>
+        )
+      case 'atomicRadiusPm':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.atomicRadiusPm !== null ? `${el.atomicRadiusPm} pm` : '—'}
+          </span>
+        )
+      case 'vdwRadiusPm':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.vdwRadiusPm !== null ? `${el.vdwRadiusPm} pm` : '—'}
+          </span>
+        )
+      case 'ionizationEnergyKjMol':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.ionizationEnergyKjMol !== null
+              ? `${formatFrNumber(el.ionizationEnergyKjMol, 0)} kJ`
+              : '—'}
+          </span>
+        )
+      case 'electronAffinityKjMol':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.electronAffinityKjMol !== null
+              ? `${formatFrNumber(el.electronAffinityKjMol, 1)} kJ`
+              : '—'}
+          </span>
+        )
+      case 'meltingPointC':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatRankingCellTemp(el.meltingPointC)}
+          </span>
+        )
+      case 'boilingPointC':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatRankingCellTemp(el.boilingPointC)}
+          </span>
+        )
+      case 'densityGPerCm3':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.densityGPerCm3 !== null ? (
+              <ChemText value={formatRankingCellDensity(el)} />
+            ) : (
+              '—'
+            )}
+          </span>
+        )
+      case 'valenceElectrons':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.valenceElectrons}
+          </span>
+        )
+      case 'block':
+        return (
+          <span className="text-[11px] text-muted-foreground">
+            {el.block}
+          </span>
+        )
+      case 'discoveryYear':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {el.discoveryYear ?? 'Antiq.'}
+          </span>
+        )
+      default:
+        return '—'
+    }
+  }
+
   return (
-    <table className="w-full table-fixed border-collapse text-left text-xs">
+    <table className="w-full min-w-max border-collapse text-left text-xs">
       <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
         <tr>
           <RankTh label="Z" colKey="atomicNumber" activeKey={sortKey} dir={sortDir} onSort={onSort} className="w-14 pl-4" />
           <th className="w-16 whitespace-nowrap px-2 py-2 font-medium">Sym.</th>
-          <RankTh label="Élément" colKey="name" activeKey={sortKey} dir={sortDir} onSort={onSort} />
-          <th className="hidden w-40 whitespace-nowrap px-3 py-2 font-medium xl:table-cell">Configuration</th>
-          <RankTh label="Masse" colKey="atomicMass" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="w-24" />
-          <RankTh label="χ" colKey="electronegativity" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="w-16" />
-          <RankTh label="Rayon" colKey="atomicRadiusPm" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="hidden w-24 md:table-cell" />
-          <RankTh label="E. ion." colKey="ionizationEnergyKjMol" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="hidden w-24 lg:table-cell" />
-          <RankTh label="Fusion" colKey="meltingPointC" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="hidden w-24 sm:table-cell" />
-          <RankTh label="Densité" colKey="densityGPerCm3" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="hidden w-24 lg:table-cell" />
-          <RankTh label="Découv." colKey="discoveryYear" activeKey={sortKey} dir={sortDir} onSort={onSort} align="right" className="hidden w-20 pr-4 xl:table-cell" />
+          <RankTh label="Élément" colKey="name" activeKey={sortKey} dir={sortDir} onSort={onSort} className="min-w-[130px]" />
+          {activeCols.map((col) =>
+            col.sortKey ? (
+              <RankTh
+                key={col.id}
+                label={col.label}
+                colKey={col.sortKey}
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={onSort}
+                align={col.align}
+                className={col.widthClass}
+              />
+            ) : (
+              <th
+                key={col.id}
+                className={cn(
+                  'whitespace-nowrap px-3 py-2 font-medium',
+                  col.align === 'right' && 'text-right',
+                  col.widthClass,
+                )}
+              >
+                {col.label}
+              </th>
+            ),
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-border/50">
@@ -127,37 +255,19 @@ export function PeriodicRankingTable({
                   {el.symbol}
                 </span>
               </td>
-              <td className="px-3 py-2 text-zinc-200">{el.nameFr}</td>
-              <td className="hidden whitespace-nowrap px-3 py-2 text-[10.5px] text-muted-foreground xl:table-cell">
-                {el.electronConfiguration}
-              </td>
-              <td className="whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-zinc-200">
-                {formatFrNumber(el.atomicMass, 3)}
-              </td>
-              <td className="whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-muted-foreground">
-                {el.electronegativity !== null ? formatFrNumber(el.electronegativity, 2) : '—'}
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-muted-foreground md:table-cell">
-                {el.atomicRadiusPm !== null ? `${el.atomicRadiusPm} pm` : '—'}
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-muted-foreground lg:table-cell">
-                {el.ionizationEnergyKjMol !== null
-                  ? formatFrNumber(el.ionizationEnergyKjMol, 0)
-                  : '—'}
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-muted-foreground sm:table-cell">
-                {formatElementTempC(el.meltingPointC)}
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums text-muted-foreground lg:table-cell">
-                {el.densityGPerCm3 !== null ? (
-                  <ChemText value={formatDensity(el.densityGPerCm3, el.defaultState)} />
-                ) : (
-                  '—'
-                )}
-              </td>
-              <td className="hidden whitespace-nowrap py-2 pl-3 pr-4 text-right text-[11px] tabular-nums text-muted-foreground xl:table-cell">
-                {el.discoveryYear ?? 'Antiq.'}
-              </td>
+              <td className="whitespace-nowrap px-3 py-2 text-zinc-200">{el.nameFr}</td>
+              {activeCols.map((col) => (
+                <td
+                  key={col.id}
+                  className={cn(
+                    'whitespace-nowrap px-3 py-2',
+                    col.align === 'right' && 'text-right',
+                    col.id === 'discoveryYear' && 'pr-4',
+                  )}
+                >
+                  {renderCell(el, col.id)}
+                </td>
+              ))}
             </tr>
           )
         })}

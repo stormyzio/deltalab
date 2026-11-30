@@ -14,9 +14,12 @@ import { buildCrystalCellGeometry, computeCrystalMetrics } from '@/lib/crystal-3
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { ChemFormula, ChemText, ChemVar, Sup } from '@/components/ui/chem-text'
+import { CRYSTAL_COLUMNS, DEFAULT_CRYSTAL_COLUMNS } from '@/lib/column-visibility'
 import { DualSwitch, Switch } from '@/components/ui/switch'
 import { Crystal3DStage } from '@/components/Crystal3DStage'
 import { type SortDir, SortTh } from './CatalogShared'
+
+const FALLBACK_CRYSTAL_COLS = new Set(DEFAULT_CRYSTAL_COLUMNS)
 
 export function CrystalsCatalogTable({
   crystals,
@@ -26,6 +29,7 @@ export function CrystalsCatalogTable({
   onSort,
   onSelect,
   onInspectCrystal,
+  visibleColumns = FALLBACK_CRYSTAL_COLS,
 }: {
   crystals: CrystalRecord[]
   selectedCrystalId: string | null
@@ -34,9 +38,75 @@ export function CrystalsCatalogTable({
   onSort: (k: string) => void
   onSelect: (id: string) => void
   onInspectCrystal: (id: string) => void
+  visibleColumns?: Set<string>
 }) {
+  const activeCols = CRYSTAL_COLUMNS.filter((c) => visibleColumns.has(c.id))
+
+  const renderCrystalCell = (cr: CrystalRecord, colId: string) => {
+    switch (colId) {
+      case 'lattice':
+        return <span className="text-muted-foreground">{cr.latticeLabelFr}</span>
+      case 'system':
+        return <span className="text-muted-foreground">{cr.systemFr}</span>
+      case 'bondType':
+        return <span className="text-muted-foreground">{cr.bondTypeFr}</span>
+      case 'aPm':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatFrNumber(cr.aPm, 1)} pm
+          </span>
+        )
+      case 'cPm':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {cr.cPm !== null ? `${formatFrNumber(cr.cPm, 1)} pm` : '—'}
+          </span>
+        )
+      case 'z':
+        return (
+          <span className="text-[11px] tabular-nums text-zinc-300">
+            {cr.formulaUnitsZ}
+          </span>
+        )
+      case 'coordination':
+        return <span className="text-[11px] text-muted-foreground">{cr.coordinationLabel}</span>
+      case 'packing':
+        return (
+          <span className="text-[11px] tabular-nums text-zinc-200">
+            {formatFrNumber(cr.packingEfficiencyPct, 1)} %
+          </span>
+        )
+      case 'density':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatFrNumber(cr.densityGPerCm3, 2)} g/cm<Sup>3</Sup>
+          </span>
+        )
+      case 'meltingPointC':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {cr.meltingPointC !== null ? `${formatFrNumber(cr.meltingPointC, 0)} °C` : '—'}
+          </span>
+        )
+      case 'mohsHardness':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {cr.mohsHardness !== null ? formatFrNumber(cr.mohsHardness, 1) : '—'}
+          </span>
+        )
+      case 'molarMass':
+        return (
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {formatFrNumber(cr.molarMassGPerMol, 2)} g/mol
+          </span>
+        )
+      default:
+        return '—'
+    }
+  }
+
   return (
-    <table className="w-full table-fixed border-collapse text-left text-xs">
+    <table className="w-full min-w-max border-collapse text-left text-xs">
       <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
         <tr>
           <SortTh
@@ -45,53 +115,34 @@ export function CrystalsCatalogTable({
             colKey="name"
             dir={sortDir}
             onSort={onSort}
-            className="w-[24%] pl-4 pr-3"
+            className="min-w-[190px] pl-4 pr-3"
           />
-          <th className="w-[14%] whitespace-nowrap px-3 py-2 font-medium">Formule</th>
-          <SortTh
-            label="Maille"
-            activeKey={sortKey}
-            colKey="lattice"
-            dir={sortDir}
-            onSort={onSort}
-            className="hidden w-[22%] px-3 md:table-cell"
-          />
-          <SortTh
-            label="Paramètre a"
-            activeKey={sortKey}
-            colKey="aPm"
-            dir={sortDir}
-            onSort={onSort}
-            align="right"
-            className="hidden w-[11%] px-3 sm:table-cell"
-          />
-          <SortTh
-            label="Z"
-            activeKey={sortKey}
-            colKey="z"
-            dir={sortDir}
-            onSort={onSort}
-            align="right"
-            className="hidden w-[7%] px-2 lg:table-cell"
-          />
-          <SortTh
-            label="Compacité"
-            activeKey={sortKey}
-            colKey="packing"
-            dir={sortDir}
-            onSort={onSort}
-            align="right"
-            className="hidden w-[11%] px-3 sm:table-cell"
-          />
-          <SortTh
-            label="Densité"
-            activeKey={sortKey}
-            colKey="density"
-            dir={sortDir}
-            onSort={onSort}
-            align="right"
-            className="hidden w-[11%] pl-3 pr-4 lg:table-cell"
-          />
+          <th className="w-28 whitespace-nowrap px-3 py-2 font-medium">Formule</th>
+          {activeCols.map((col) =>
+            col.sortKey ? (
+              <SortTh
+                key={col.id}
+                label={col.label}
+                activeKey={sortKey}
+                colKey={col.sortKey}
+                dir={sortDir}
+                onSort={onSort}
+                align={col.align}
+                className={col.widthClass}
+              />
+            ) : (
+              <th
+                key={col.id}
+                className={cn(
+                  'whitespace-nowrap px-3 py-2 font-medium',
+                  col.align === 'right' && 'text-right',
+                  col.widthClass,
+                )}
+              >
+                {col.label}
+              </th>
+            ),
+          )}
           <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
         </tr>
       </thead>
@@ -105,7 +156,7 @@ export function CrystalsCatalogTable({
               onDoubleClick={() => onInspectCrystal(cr.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="overflow-hidden py-2.5 pl-4 pr-3 font-medium text-foreground">
+              <td className="whitespace-nowrap py-2.5 pl-4 pr-3 font-medium text-foreground">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/20"
@@ -114,24 +165,20 @@ export function CrystalsCatalogTable({
                   <span className="truncate">{cr.nameFr}</span>
                 </div>
               </td>
-              <td className="truncate px-3 py-2.5 text-zinc-200">
+              <td className="whitespace-nowrap px-3 py-2.5 text-zinc-200">
                 <ChemFormula value={cr.displayFormula} />
               </td>
-              <td className="hidden truncate px-3 py-2.5 text-muted-foreground md:table-cell">
-                {cr.latticeLabelFr}
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2.5 text-right text-[11px] tabular-nums text-muted-foreground sm:table-cell">
-                {formatFrNumber(cr.aPm, 1)} pm
-              </td>
-              <td className="hidden whitespace-nowrap px-2 py-2.5 text-right text-[11px] tabular-nums text-zinc-300 lg:table-cell">
-                {cr.formulaUnitsZ}
-              </td>
-              <td className="hidden whitespace-nowrap px-3 py-2.5 text-right text-[11px] tabular-nums text-zinc-200 sm:table-cell">
-                {formatFrNumber(cr.packingEfficiencyPct, 1)} %
-              </td>
-              <td className="hidden whitespace-nowrap py-2.5 pl-3 pr-4 text-right text-[11px] tabular-nums text-muted-foreground lg:table-cell">
-                {formatFrNumber(cr.densityGPerCm3, 2)} g/cm<Sup>3</Sup>
-              </td>
+              {activeCols.map((col) => (
+                <td
+                  key={col.id}
+                  className={cn(
+                    'whitespace-nowrap px-3 py-2.5',
+                    col.align === 'right' && 'text-right',
+                  )}
+                >
+                  {renderCrystalCell(cr, col.id)}
+                </td>
+              ))}
               <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right">
                 <button
                   type="button"

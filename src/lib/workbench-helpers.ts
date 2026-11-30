@@ -1,4 +1,5 @@
 import type { CanvasFlaskNode, CanvasNode } from '../../shared/chemistry.ts'
+import { HIDDEN_FEATURES } from '@/lib/feature-flags'
 import { getSelectedFlaskReaction } from '@/lib/flask-reaction-ui'
 import type { AppView } from '@/components/Header'
 import type { PendingMergeIsomers } from '@/components/LabCanvas'
@@ -20,6 +21,8 @@ export function parseViewFromHash(hash: string): AppView {
   if (hash === '#equations') return 'equations'
   if (hash === '#tableau') return 'periodic'
   if (hash === '#radioactivite') return 'radioactivity'
+  if (hash === '#pile' && !HIDDEN_FEATURES.cell) return 'cell'
+  if (hash === '#cohesion') return 'cohesion'
   return 'workbench'
 }
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type {
   FullCatalogResponse,
   ReactionConstantsResponse,
@@ -32,6 +33,7 @@ interface CatalogFilterBarProps {
   onCrystalSystemFilter?: (val: string) => void
   crystalSystems?: string[]
   activeCount: number
+  columnPickerSlot?: ReactNode
 }
 
 export function CatalogFilterBar({
@@ -55,6 +57,7 @@ export function CatalogFilterBar({
   onCrystalSystemFilter,
   crystalSystems = [],
   activeCount,
+  columnPickerSlot,
 }: CatalogFilterBarProps) {
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background px-4 py-1.5 select-none">
@@ -212,9 +215,12 @@ export function CatalogFilterBar({
           )}
       </div>
 
-      <span className="inline-block min-w-[88px] shrink-0 whitespace-nowrap text-right text-[10.5px] tabular-nums text-muted-foreground">
-        {activeCount} résultat{activeCount > 1 ? 's' : ''}
-      </span>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span className="inline-block min-w-[88px] shrink-0 whitespace-nowrap text-right text-[10.5px] tabular-nums text-muted-foreground">
+          {activeCount} résultat{activeCount > 1 ? 's' : ''}
+        </span>
+        {columnPickerSlot}
+      </div>
     </div>
   )
 }

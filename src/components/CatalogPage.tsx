@@ -21,6 +21,15 @@ import {
   type ReactionSubTab,
   type SortDir,
 } from '@/components/catalog/CatalogShared'
+import {
+  ALLOY_COLUMNS,
+  CRYSTAL_COLUMNS,
+  DEFAULT_ALLOY_COLUMNS,
+  DEFAULT_CRYSTAL_COLUMNS,
+  DEFAULT_SPECIES_COLUMNS,
+  SPECIES_COLUMNS,
+  useColumnVisibility,
+} from '@/lib/column-visibility'
 import { CatalogFilterBar } from '@/components/catalog/CatalogFilterBar'
 import {
   AlloyDetail,
@@ -38,12 +47,20 @@ import {
   SpeciesCatalogTable,
   VesselsCatalogTable,
 } from '@/components/catalog/CatalogTables'
+import { ColumnPicker } from '@/components/ui/column-picker'
 import { SpeciesDetail } from '@/components/catalog/SpeciesDetail'
 import {
   ReactionDetail,
   SolutionDetail,
   VesselDetail,
 } from '@/components/catalog/CatalogEntityDetails'
+
+const SPECIES_COL_OPTIONS = SPECIES_COLUMNS.map((c) => ({ id: c.id, label: c.label }))
+const SPECIES_ALL_IDS = SPECIES_COLUMNS.map((c) => c.id)
+const ALLOY_COL_OPTIONS = ALLOY_COLUMNS.map((c) => ({ id: c.id, label: c.label }))
+const ALLOY_ALL_IDS = ALLOY_COLUMNS.map((c) => c.id)
+const CRYSTAL_COL_OPTIONS = CRYSTAL_COLUMNS.map((c) => ({ id: c.id, label: c.label }))
+const CRYSTAL_ALL_IDS = CRYSTAL_COLUMNS.map((c) => c.id)
 
 export type CatalogJumpRequest = CatalogJumpTarget & { nonce: number }
 
@@ -58,6 +75,7 @@ interface CatalogPageProps {
   onSpawnSolution?: (solution: CatalogSolutionRecord) => void
   onOpenInLewisBuilder: (species: SpeciesRecord) => void
   onOpenElementInPeriodic?: (atomicNumber: number) => void
+  onOpenInCohesion?: (solidId: string, mode?: 'cohesion' | 'dissolution') => void
   onSpawnReactionSetup?: (setup: ReactionSpawnSetup) => void
 }
 
@@ -72,6 +90,7 @@ export const CatalogPage = memo(function CatalogPage({
   onSpawnSolution,
   onOpenInLewisBuilder,
   onOpenElementInPeriodic,
+  onOpenInCohesion,
   onSpawnReactionSetup,
 }: CatalogPageProps) {
   const resolveSection = (s?: CatalogJumpTarget['section']): CatalogSection =>
@@ -122,6 +141,22 @@ export const CatalogPage = memo(function CatalogPage({
   const [reactionConstants, setReactionConstants] =
     useState<ReactionConstantsResponse | null>(null)
   const [visibleSpeciesCount, setVisibleSpeciesCount] = useState(120)
+
+  const speciesColState = useColumnVisibility(
+    'deltalab:cols:species:v1',
+    DEFAULT_SPECIES_COLUMNS,
+    SPECIES_ALL_IDS,
+  )
+  const alloyColState = useColumnVisibility(
+    'deltalab:cols:alloys:v1',
+    DEFAULT_ALLOY_COLUMNS,
+    ALLOY_ALL_IDS,
+  )
+  const crystalColState = useColumnVisibility(
+    'deltalab:cols:crystals:v1',
+    DEFAULT_CRYSTAL_COLUMNS,
+    CRYSTAL_ALL_IDS,
+  )
 
   useEffect(() => {
     if (section !== 'crystals' && inspectedCrystalId !== null) {
@@ -271,6 +306,15 @@ export const CatalogPage = memo(function CatalogPage({
     })
 
     const mult = sortDir === 'asc' ? 1 : -1
+    const cmpNumNullable = (a: number | null | undefined, b: number | null | undefined) => {
+      const na = a === null || a === undefined ? null : a
+      const nb = b === null || b === undefined ? null : b
+      if (na === null && nb === null) return 0
+      if (na === null) return 1
+      if (nb === null) return -1
+      return (na - nb) * mult
+    }
+
     if (sortKey === 'solubility') {
       const sortValById = new Map<string, number | null>()
       for (const sp of rows) sortValById.set(sp.id, getSolubilitySortValue(sp))
@@ -298,6 +342,16 @@ export const CatalogPage = memo(function CatalogPage({
           return (a.molarMass - b.molarMass) * mult
         case 'charge':
           return (a.charge - b.charge) * mult
+        case 'meltingPointC':
+          return cmpNumNullable(a.meltingPointC, b.meltingPointC) || a.nameFr.localeCompare(b.nameFr, 'fr')
+        case 'boilingPointC':
+          return cmpNumNullable(a.boilingPointC, b.boilingPointC) || a.nameFr.localeCompare(b.nameFr, 'fr')
+        case 'densityGPerCm3':
+          return cmpNumNullable(a.densityGPerCm3, b.densityGPerCm3) || a.nameFr.localeCompare(b.nameFr, 'fr')
+        case 'state':
+          return a.standardState.localeCompare(b.standardState) * mult
+        case 'phCharacter':
+          return a.phCharacter.localeCompare(b.phCharacter) * mult
         default:
           return a.nameFr.localeCompare(b.nameFr, 'fr') * mult
       }
@@ -438,7 +492,15 @@ export const CatalogPage = memo(function CatalogPage({
       if (sortKey === 'family') return a.familyFr.localeCompare(b.familyFr, 'fr') * mult
       if (sortKey === 'density') return (a.densityGPerCm3 - b.densityGPerCm3) * mult
       if (sortKey === 'melting') {
-        return ((a.meltingPointC ?? -9999) - (b.meltingPointC ?? -9999)) * mult
+        if (a.meltingPointC === null && b.meltingPointC === null) return 0
+        if (a.meltingPointC === null) return 1
+        if (b.meltingPointC === null) return -1
+        return (a.meltingPointC - b.meltingPointC) * mult
+      }
+      if (sortKey === 'componentCount') {
+        const ca = a.components.filter((c) => c.typicalPct > 0).length
+        const cb = b.components.filter((c) => c.typicalPct > 0).length
+        return (ca - cb) * mult
       }
       return a.nameFr.localeCompare(b.nameFr, 'fr') * mult
     })
@@ -471,12 +533,26 @@ export const CatalogPage = memo(function CatalogPage({
     })
     if (sortKey === 'default') return rows
     const mult = sortDir === 'asc' ? 1 : -1
+    const cmpNumNullable = (a: number | null | undefined, b: number | null | undefined) => {
+      const na = a === null || a === undefined ? null : a
+      const nb = b === null || b === undefined ? null : b
+      if (na === null && nb === null) return 0
+      if (na === null) return 1
+      if (nb === null) return -1
+      return (na - nb) * mult
+    }
     return [...rows].sort((a, b) => {
       if (sortKey === 'lattice') return a.latticeLabelFr.localeCompare(b.latticeLabelFr, 'fr') * mult
+      if (sortKey === 'system') return a.systemFr.localeCompare(b.systemFr, 'fr') * mult
+      if (sortKey === 'bondType') return a.bondTypeFr.localeCompare(b.bondTypeFr, 'fr') * mult
       if (sortKey === 'aPm') return (a.aPm - b.aPm) * mult
+      if (sortKey === 'cPm') return cmpNumNullable(a.cPm, b.cPm)
       if (sortKey === 'z') return (a.formulaUnitsZ - b.formulaUnitsZ) * mult
       if (sortKey === 'packing') return (a.packingEfficiencyPct - b.packingEfficiencyPct) * mult
       if (sortKey === 'density') return (a.densityGPerCm3 - b.densityGPerCm3) * mult
+      if (sortKey === 'meltingPointC') return cmpNumNullable(a.meltingPointC, b.meltingPointC)
+      if (sortKey === 'mohsHardness') return cmpNumNullable(a.mohsHardness, b.mohsHardness)
+      if (sortKey === 'molarMass') return (a.molarMassGPerMol - b.molarMassGPerMol) * mult
       return a.nameFr.localeCompare(b.nameFr, 'fr') * mult
     })
   }, [catalog, crystalBondFilter, crystalSystemFilter, q, qCompact, sortDir, sortKey])
@@ -608,136 +684,168 @@ export const CatalogPage = memo(function CatalogPage({
         </div>
       </div>
 
-      <CatalogFilterBar
-        section={section}
-        catalog={catalog}
-        reactionConstants={reactionConstants}
-        speciesKindFilter={speciesKindFilter}
-        onSpeciesKindFilter={(val) => {
-          setSpeciesKindFilter(val)
-          setVisibleSpeciesCount(120)
-        }}
-        solubilityFilter={solubilityFilter}
-        onSolubilityFilter={(val) => {
-          setSolubilityFilter(val)
-          setVisibleSpeciesCount(120)
-        }}
-        solutionPhFilter={solutionPhFilter}
-        onSolutionPhFilter={setSolutionPhFilter}
-        reactionSubTab={reactionSubTab}
-        onReactionSubTab={setReactionSubTab}
-        alloyFamilyFilter={alloyFamilyFilter}
-        onAlloyFamilyFilter={setAlloyFamilyFilter}
-        alloyFamilies={alloyFamilies}
-        crystalBondFilter={crystalBondFilter}
-        onCrystalBondFilter={setCrystalBondFilter}
-        crystalSystemFilter={crystalSystemFilter}
-        onCrystalSystemFilter={setCrystalSystemFilter}
-        crystalSystems={crystalSystems}
-        activeCount={activeCount}
-      />
-
       {/* Master-detail split */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div ref={listScrollRef} className="min-w-0 flex-1 overflow-y-auto">
-          {section === 'species' && (
-            <SpeciesCatalogTable
-              displayedSpecies={displayedSpecies}
-              totalFilteredCount={filteredSpecies.length}
-              selectedSpeciesId={selectedSpecies?.id ?? null}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={toggleSort}
-              onSelect={setSelectedId}
-              onLoadMore={() => setVisibleSpeciesCount((c) => c + 150)}
-              scrollRootRef={listScrollRef}
-            />
-          )}
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <CatalogFilterBar
+            section={section}
+            catalog={catalog}
+            reactionConstants={reactionConstants}
+            speciesKindFilter={speciesKindFilter}
+            onSpeciesKindFilter={(val) => {
+              setSpeciesKindFilter(val)
+              setVisibleSpeciesCount(120)
+            }}
+            solubilityFilter={solubilityFilter}
+            onSolubilityFilter={(val) => {
+              setSolubilityFilter(val)
+              setVisibleSpeciesCount(120)
+            }}
+            solutionPhFilter={solutionPhFilter}
+            onSolutionPhFilter={setSolutionPhFilter}
+            reactionSubTab={reactionSubTab}
+            onReactionSubTab={setReactionSubTab}
+            alloyFamilyFilter={alloyFamilyFilter}
+            onAlloyFamilyFilter={setAlloyFamilyFilter}
+            alloyFamilies={alloyFamilies}
+            crystalBondFilter={crystalBondFilter}
+            onCrystalBondFilter={setCrystalBondFilter}
+            crystalSystemFilter={crystalSystemFilter}
+            onCrystalSystemFilter={setCrystalSystemFilter}
+            crystalSystems={crystalSystems}
+            activeCount={activeCount}
+            columnPickerSlot={
+              section === 'species' ? (
+                <ColumnPicker
+                  columns={SPECIES_COL_OPTIONS}
+                  visibleIds={speciesColState.visibleIds}
+                  onToggle={speciesColState.toggleColumn}
+                  onReset={speciesColState.resetColumns}
+                  isDefault={speciesColState.isDefault}
+                />
+              ) : section === 'alloys' ? (
+                <ColumnPicker
+                  columns={ALLOY_COL_OPTIONS}
+                  visibleIds={alloyColState.visibleIds}
+                  onToggle={alloyColState.toggleColumn}
+                  onReset={alloyColState.resetColumns}
+                  isDefault={alloyColState.isDefault}
+                />
+              ) : section === 'crystals' ? (
+                <ColumnPicker
+                  columns={CRYSTAL_COL_OPTIONS}
+                  visibleIds={crystalColState.visibleIds}
+                  onToggle={crystalColState.toggleColumn}
+                  onReset={crystalColState.resetColumns}
+                  isDefault={crystalColState.isDefault}
+                />
+              ) : null
+            }
+          />
 
-          {section === 'solutions' && (
-            <SolutionsCatalogTable
-              solutions={filteredSolutions}
-              selectedSolutionId={selectedSolution?.id ?? null}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={toggleSort}
-              onSelect={setSelectedId}
-              onSpawnSolution={onSpawnSolution}
-            />
-          )}
-
-          {section === 'reactions' && reactionSubTab === 'named' && (
-            <NamedReactionsTable
-              reactions={filteredReactions}
-              selectedReactionId={selectedReaction?.id ?? null}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={toggleSort}
-              onSelect={setSelectedId}
-              onSpawnReactionSetup={onSpawnReactionSetup}
-            />
-          )}
-
-          {section === 'reactions' &&
-            (reactionSubTab === 'redox' ||
-              reactionSubTab === 'ks' ||
-              reactionSubTab === 'pka') && (
-              <ReactionConstantsTables
-                subTab={reactionSubTab}
-                redox={filteredRedox}
-                ks={filteredKs}
-                ab={filteredAb}
+          <div ref={listScrollRef} className="min-w-0 flex-1 overflow-auto">
+            {section === 'species' && (
+              <SpeciesCatalogTable
+                displayedSpecies={displayedSpecies}
+                totalFilteredCount={filteredSpecies.length}
+                selectedSpeciesId={selectedSpecies?.id ?? null}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={toggleSort}
+                onSelect={setSelectedId}
+                onLoadMore={() => setVisibleSpeciesCount((c) => c + 150)}
                 scrollRootRef={listScrollRef}
+                visibleColumns={speciesColState.visibleIds}
+              />
+            )}
+
+            {section === 'solutions' && (
+              <SolutionsCatalogTable
+                solutions={filteredSolutions}
+                selectedSolutionId={selectedSolution?.id ?? null}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={toggleSort}
+                onSelect={setSelectedId}
+                onSpawnSolution={onSpawnSolution}
+              />
+            )}
+
+            {section === 'reactions' && reactionSubTab === 'named' && (
+              <NamedReactionsTable
+                reactions={filteredReactions}
+                selectedReactionId={selectedReaction?.id ?? null}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={toggleSort}
+                onSelect={setSelectedId}
                 onSpawnReactionSetup={onSpawnReactionSetup}
               />
             )}
 
-          {section === 'vessels' && (
-            <VesselsCatalogTable
-              vessels={filteredVessels}
-              selectedVesselId={selectedVessel?.id ?? null}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={toggleSort}
-              onSelect={setSelectedId}
-            />
-          )}
+            {section === 'reactions' &&
+              (reactionSubTab === 'redox' ||
+                reactionSubTab === 'ks' ||
+                reactionSubTab === 'pka') && (
+                <ReactionConstantsTables
+                  subTab={reactionSubTab}
+                  redox={filteredRedox}
+                  ks={filteredKs}
+                  ab={filteredAb}
+                  scrollRootRef={listScrollRef}
+                  onSpawnReactionSetup={onSpawnReactionSetup}
+                />
+              )}
 
-          {section === 'alloys' && (
-            <AlloysCatalogTable
-              alloys={filteredAlloys}
-              selectedAlloyId={selectedAlloy?.id ?? null}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={toggleSort}
-              onSelect={setSelectedId}
-              onSpawnAlloy={onSpawnAlloy}
-            />
-          )}
+            {section === 'vessels' && (
+              <VesselsCatalogTable
+                vessels={filteredVessels}
+                selectedVesselId={selectedVessel?.id ?? null}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={toggleSort}
+                onSelect={setSelectedId}
+              />
+            )}
 
-          {section === 'crystals' && (
-            <CrystalsCatalogTable
-              crystals={filteredCrystals}
-              selectedCrystalId={selectedCrystal?.id ?? null}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={toggleSort}
-              onSelect={setSelectedId}
-              onInspectCrystal={(id) => {
-                setSelectedId(id)
-                setInspectedCrystalId(id)
-              }}
-            />
-          )}
+            {section === 'alloys' && (
+              <AlloysCatalogTable
+                alloys={filteredAlloys}
+                selectedAlloyId={selectedAlloy?.id ?? null}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={toggleSort}
+                onSelect={setSelectedId}
+                onSpawnAlloy={onSpawnAlloy}
+                visibleColumns={alloyColState.visibleIds}
+              />
+            )}
 
-          {activeCount === 0 && (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <p className="text-xs font-medium text-foreground">Aucun résultat</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Ajustez la recherche ou les filtres actifs.
-              </p>
-            </div>
-          )}
+            {section === 'crystals' && (
+              <CrystalsCatalogTable
+                crystals={filteredCrystals}
+                selectedCrystalId={selectedCrystal?.id ?? null}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={toggleSort}
+                onSelect={setSelectedId}
+                onInspectCrystal={(id) => {
+                  setSelectedId(id)
+                  setInspectedCrystalId(id)
+                }}
+                visibleColumns={crystalColState.visibleIds}
+              />
+            )}
+
+            {activeCount === 0 && (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <p className="text-xs font-medium text-foreground">Aucun résultat</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Ajustez la recherche ou les filtres actifs.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
 
         {!(section === 'reactions' && reactionSubTab !== 'named') && (
@@ -753,6 +861,7 @@ export const CatalogPage = memo(function CatalogPage({
                   onSpawnToWorkbench({ kind: 'molecule', species: selectedSpecies })
                 }
                 onEditLewis={() => onOpenInLewisBuilder(selectedSpecies)}
+                onOpenInCohesion={onOpenInCohesion}
                 onSpawnReactionSetup={onSpawnReactionSetup}
               />
             )}

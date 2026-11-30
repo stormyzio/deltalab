@@ -11,6 +11,7 @@ import {
   formatVolumeMl,
 } from '@/lib/chemistry-ui'
 import { PH_INDICATORS, PH_INDICATOR_BY_ID } from '@/lib/lab-indicators'
+import { HIDDEN_FEATURES } from '@/lib/feature-flags'
 import { VOLUME_UNITS } from '@/lib/quantity-units'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -465,7 +466,7 @@ export function FlaskSettingsTab({
           </div>
         </div>
 
-        {titrationPartner && (
+        {!HIDDEN_FEATURES.titration && titrationPartner && (
           <div className="pt-1">
             <Button
               size="sm"
@@ -482,7 +483,7 @@ export function FlaskSettingsTab({
           </div>
         )}
 
-        {canDistill && onOpenDistillation && (
+        {!HIDDEN_FEATURES.distillation && canDistill && onOpenDistillation && (
           <div className="pt-1">
             <Button
               size="sm"
