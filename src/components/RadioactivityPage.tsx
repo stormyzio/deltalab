@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ChevronDown,
   Clock,
   ExternalLink,
   Pause,
@@ -27,6 +28,7 @@ import {
   getDecayModeMeta,
 } from '@/lib/radioactivity'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { ChemText, ChemVar, Nuclide, Sub, Sup } from '@/components/ui/chem-text'
 import { Slider } from '@/components/ui/slider'
 
@@ -83,6 +85,7 @@ export const RadioactivityPage = memo(function RadioactivityPage({
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<IsoCategoryFilter>('Tous')
   const [selectedId, setSelectedId] = useState<string>('c14')
+  const [mobilePickerOpen, setMobilePickerOpen] = useState(false)
   const [customIsotope, setCustomIsotope] = useState<RadioisotopeRecord | null>(null)
   const [appliedJumpNonce, setAppliedJumpNonce] = useState<number>(
     () => jumpTarget?.nonce ?? 0,
@@ -311,119 +314,172 @@ export const RadioactivityPage = memo(function RadioactivityPage({
   const datingX = plotOx + (datingClampedTau / MAX_HALF_LIVES) * plotW
   const datingY = plotOy + (1 - Math.pow(0.5, datingClampedTau)) * plotH
 
-  return (
-    <div className="flex min-h-0 flex-1 overflow-hidden bg-background select-none">
-      {/* Left sidebar: Isotope catalog */}
-      <aside className="flex w-72 shrink-0 flex-col border-r border-border bg-panel xl:w-80">
-        <div className="shrink-0 space-y-2 border-b border-border px-3 py-2.5">
-          <div className="relative flex items-center">
-            <Search
-              className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
-              strokeWidth={1.6}
-            />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Isotope, symbole, masse…"
-              aria-label="Rechercher un isotope radioactif"
-              className="h-8 w-full rounded-md border border-border bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="Effacer la recherche"
-                className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            {(['Tous', 'Datation', 'Médecine', 'Énergie', 'Naturel'] as const).map(
-              (cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={cn(
-                    'h-6 shrink-0 whitespace-nowrap rounded px-2 text-[11px] font-medium',
-                    categoryFilter === cat
-                      ? 'bg-accent text-foreground'
-                      : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
-                  )}
-                >
-                  {cat}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border/50">
-          {filteredIsotopes.map((iso) => {
-            const isSel = iso.id === activeIsotope.id
-            const m = getDecayModeMeta(iso.decayMode)
-            return (
-              <button
-                key={iso.id}
-                type="button"
-                onClick={() => handleSelectIsotope(iso)}
-                className={cn(
-                  'flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left',
-                  isSel ? 'bg-accent/80' : 'hover:bg-accent/40',
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex w-11 shrink-0 items-center justify-start text-sm text-foreground">
-                    <Nuclide
-                      symbol={iso.symbol}
-                      A={iso.massNumber}
-                      Z={iso.atomicNumber}
-                    />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-foreground">
-                      {iso.nameFr}
-                    </p>
-                    <p className="truncate text-[10.5px] text-muted-foreground">
-                      {iso.categoryFr}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="shrink-0 text-right">
-                  <span className="block text-[11px] font-medium tabular-nums text-zinc-200">
-                    {m.shortText}
-                    {iso.hasGamma ? ' + γ' : ''}
-                  </span>
-                  <span className="block text-[10px] tabular-nums text-muted-foreground">
-                    {iso.halfLifeDisplay}
-                  </span>
-                </div>
-              </button>
-            )
-          })}
-
-          {filteredIsotopes.length === 0 && (
-            <div className="px-4 py-10 text-center">
-              <p className="text-xs font-medium text-foreground">Aucun isotope</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Essayez un autre symbole ou filtre.
-              </p>
-            </div>
+  const renderIsotopeCatalogContent = () => (
+    <>
+      <div className="shrink-0 space-y-2 border-b border-border px-3 py-2.5">
+        <div className="relative flex items-center">
+          <Search
+            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+            strokeWidth={1.6}
+          />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Isotope, symbole, masse…"
+            aria-label="Rechercher un isotope radioactif"
+            className="h-8 w-full rounded-md border border-border bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Effacer la recherche"
+              className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-3 w-3" />
+            </button>
           )}
         </div>
+
+        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto md:flex-wrap">
+          {(['Tous', 'Datation', 'Médecine', 'Énergie', 'Naturel'] as const).map(
+            (cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={cn(
+                  'h-6 shrink-0 whitespace-nowrap rounded px-2 text-[11px] font-medium',
+                  categoryFilter === cat
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+                )}
+              >
+                {cat}
+              </button>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border/50">
+        {filteredIsotopes.map((iso) => {
+          const isSel = iso.id === activeIsotope.id
+          const m = getDecayModeMeta(iso.decayMode)
+          return (
+            <button
+              key={iso.id}
+              type="button"
+              data-press-row=""
+              onClick={() => {
+                handleSelectIsotope(iso)
+                setMobilePickerOpen(false)
+              }}
+              className={cn(
+                'flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left',
+                isSel ? 'bg-accent/80' : 'hover:bg-accent/40',
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex w-11 shrink-0 items-center justify-start text-sm text-foreground">
+                  <Nuclide
+                    symbol={iso.symbol}
+                    A={iso.massNumber}
+                    Z={iso.atomicNumber}
+                  />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-foreground">
+                    {iso.nameFr}
+                  </p>
+                  <p className="truncate text-[10.5px] text-muted-foreground">
+                    {iso.categoryFr}
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0 text-right">
+                <span className="block text-[11px] font-medium tabular-nums text-zinc-200">
+                  {m.shortText}
+                  {iso.hasGamma ? ' + γ' : ''}
+                </span>
+                <span className="block text-[10px] tabular-nums text-muted-foreground">
+                  {iso.halfLifeDisplay}
+                </span>
+              </div>
+            </button>
+          )
+        })}
+
+        {filteredIsotopes.length === 0 && (
+          <div className="px-4 py-10 text-center">
+            <p className="text-xs font-medium text-foreground">Aucun isotope</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Essayez un autre symbole ou filtre.
+            </p>
+          </div>
+        )}
+      </div>
+    </>
+  )
+
+  return (
+    <div className="flex min-h-0 flex-1 overflow-hidden bg-background select-none">
+      {/* Desktop left sidebar: Isotope catalog */}
+      <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-panel md:flex xl:w-80">
+        {renderIsotopeCatalogContent()}
       </aside>
 
       {/* Right workspace: Decay physics, stochastic simulator, curve, and dating */}
-      <main className="min-w-0 flex-1 overflow-y-auto px-5 py-4 lg:px-7">
-        <div className="mx-auto max-w-5xl space-y-5">
-          {/* Header strip */}
-          <div className="flex flex-wrap items-start justify-between gap-3">
+      <main className="min-w-0 flex-1 overflow-y-auto px-3 py-2.5 md:px-5 md:py-4 lg:px-7">
+        <div className="mx-auto max-w-5xl space-y-3.5 md:space-y-5">
+          {/* Mobile merged isotope quick-picker & compact summary */}
+          <div className="space-y-1.5 border-b border-border/60 pb-2.5 md:hidden">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMobilePickerOpen(true)}
+                className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-xs font-medium text-foreground">
+                    <Nuclide
+                      symbol={activeIsotope.symbol}
+                      A={activeIsotope.massNumber}
+                      Z={activeIsotope.atomicNumber}
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[11.5px] font-medium leading-tight text-foreground">
+                      {activeIsotope.nameFr}
+                    </p>
+                    <p className="truncate text-[9.5px] tabular-nums text-muted-foreground">
+                      {modeMeta.shortText} · t<Sub>1/2</Sub> = {activeIsotope.halfLifeDisplay}
+                    </p>
+                  </div>
+                </div>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.7} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenElementInPeriodic(activeIsotope.atomicNumber)}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2 text-[10.5px] font-medium text-zinc-200"
+              >
+                <span>{activeIsotope.symbol}</span>
+                <ExternalLink className="h-3 w-3 text-muted-foreground" strokeWidth={1.6} />
+              </button>
+            </div>
+            {activeIsotope.usesFr && (
+              <p className="text-[10.5px] leading-snug text-zinc-300">
+                <ChemText value={activeIsotope.usesFr} />
+              </p>
+            )}
+          </div>
+
+          {/* Desktop header strip */}
+          <div className="hidden flex-wrap items-start justify-between gap-3 md:flex">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="flex h-14 min-w-14 items-center justify-center rounded-xl border border-border bg-card px-2.5 text-lg text-foreground">
                 <Nuclide
@@ -1085,6 +1141,31 @@ export const RadioactivityPage = memo(function RadioactivityPage({
           </section>
         </div>
       </main>
+
+      {/* Mobile full-screen isotope picker */}
+      {mobilePickerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choisir un radio-isotope"
+          className="fixed inset-0 z-40 flex flex-col bg-panel pb-safe md:hidden"
+        >
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+            <span className="text-xs font-medium text-foreground">
+              Choisir un radio-isotope
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setMobilePickerOpen(false)}
+              aria-label="Fermer"
+            >
+              <X className="h-4 w-4" strokeWidth={1.6} />
+            </Button>
+          </div>
+          {renderIsotopeCatalogContent()}
+        </div>
+      )}
     </div>
   )
 })

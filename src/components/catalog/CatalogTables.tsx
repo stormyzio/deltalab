@@ -155,11 +155,11 @@ export function SpeciesCatalogTable({
 
   return (
     <>
-      <table className="w-full min-w-max border-collapse text-left text-xs">
-        <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+      <table className="w-full min-w-max border-collapse text-left text-[10.5px] md:text-xs">
+        <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
           <tr>
-            <SortTh label="Formule" activeKey={sortKey} colKey="formula" dir={sortDir} onSort={onSort} className="w-36 pl-4 pr-4" />
-            <SortTh label="Nom" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="min-w-[200px] px-4" />
+            <SortTh label="Formule" activeKey={sortKey} colKey="formula" dir={sortDir} onSort={onSort} className="w-20 pl-2.5 pr-1.5 md:w-36 md:pl-4 md:pr-4" />
+            <SortTh label="Nom" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="min-w-[105px] px-2 md:min-w-[200px] md:px-4" />
             {activeCols.map((col, idx) => {
               const isLast = idx === activeCols.length - 1
               const headerLabel =
@@ -179,16 +179,16 @@ export function SpeciesCatalogTable({
                   dir={sortDir}
                   onSort={onSort}
                   align={col.align}
-                  className={cn(col.widthClass, isLast && 'pr-4')}
+                  className={cn(col.widthClass, isLast && 'pr-2.5 md:pr-4')}
                 />
               ) : (
                 <th
                   key={col.id}
                   className={cn(
-                    'whitespace-nowrap px-3 py-2 font-medium',
+                    'whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2',
                     col.align === 'right' && 'text-right',
                     col.widthClass,
-                    isLast && 'pr-4',
+                    isLast && 'pr-2.5 md:pr-4',
                   )}
                 >
                   {headerLabel}
@@ -204,37 +204,38 @@ export function SpeciesCatalogTable({
             return (
               <tr
                 key={sp.id}
+                data-press-row=""
                 onClick={() => onSelect(sp.id)}
                 className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
               >
-                <td className="whitespace-nowrap py-2.5 pl-4 pr-4 font-medium text-foreground">
-                  <div className="flex min-w-0 items-center gap-1.5">
+                <td className="whitespace-nowrap py-1.5 pl-2.5 pr-1.5 font-medium text-foreground md:py-2.5 md:pl-4 md:pr-4">
+                  <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
                     {dotColor && (
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full md:h-2 md:w-2"
                         style={{ backgroundColor: dotColor }}
                       />
                     )}
-                    <span className="truncate text-[13px] font-semibold tracking-tight">
+                    <span className="truncate text-[11px] font-semibold tracking-tight md:text-[13px]">
                       <ChemFormula value={sp.displayFormula} />
                     </span>
                     {sp.kind !== 'ion' && (
-                      <span className="shrink-0 text-[9.5px] text-muted-foreground">
+                      <span className="shrink-0 text-[9px] text-muted-foreground md:text-[9.5px]">
                         {STATE_META[sp.standardState].tag}
                       </span>
                     )}
                   </div>
                 </td>
-                <td className="max-w-[260px] truncate px-4 py-2.5 text-zinc-200">
+                <td className="max-w-[125px] truncate px-2 py-1.5 text-zinc-200 md:max-w-[260px] md:px-4 md:py-2.5">
                   {sp.nameFr}
                 </td>
                 {activeCols.map((col, idx) => (
                   <td
                     key={col.id}
                     className={cn(
-                      'whitespace-nowrap px-3 py-2.5',
+                      'whitespace-nowrap px-2 py-1.5 md:px-3 md:py-2.5',
                       col.align === 'right' && 'text-right',
-                      idx === activeCols.length - 1 && 'pr-4',
+                      idx === activeCols.length - 1 && 'pr-2.5 md:pr-4',
                     )}
                   >
                     {renderSpeciesCell(sp, col.id)}
@@ -275,14 +276,16 @@ export function SolutionsCatalogTable({
   onSpawnSolution?: (sol: CatalogSolutionRecord) => void
 }) {
   return (
-    <table className="w-full table-fixed border-collapse text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+    <table className="w-full table-fixed border-collapse text-left text-[10.5px] md:text-xs">
+      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
         <tr>
-          <SortTh label="Solution" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="pl-4" />
-          <SortTh label="Formule aqueuse" activeKey={sortKey} colKey="formula" dir={sortDir} onSort={onSort} className="w-44" />
+          <SortTh label="Solution" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="pl-2.5 md:pl-4" />
+          <SortTh label="Formule aqueuse" activeKey={sortKey} colKey="formula" dir={sortDir} onSort={onSort} className="w-28 md:w-44" />
           <th className="hidden w-32 whitespace-nowrap px-3 py-2 font-medium md:table-cell">Soluté</th>
-          <SortTh label="pH" activeKey={sortKey} colKey="ph" dir={sortDir} onSort={onSort} align="right" className="w-16 pr-3" />
-          <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
+          <SortTh label="pH" activeKey={sortKey} colKey="ph" dir={sortDir} onSort={onSort} align="right" className="w-11 pr-2 md:w-16 md:pr-3" />
+          {onSpawnSolution && (
+            <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-border/50">
@@ -291,19 +294,20 @@ export function SolutionsCatalogTable({
           return (
             <tr
               key={sol.id}
+              data-press-row=""
               onClick={() => onSelect(sol.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="py-2.5 pl-4 pr-3 font-medium text-foreground">
-                <div className="flex min-w-0 items-center gap-2">
+              <td className="py-1.5 pl-2.5 pr-2 font-medium text-foreground md:py-2.5 md:pl-4 md:pr-3">
+                <div className="flex min-w-0 items-center gap-1.5 md:gap-2">
                   <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/15"
+                    className="h-2 w-2 shrink-0 rounded-full border border-white/15 md:h-2.5 md:w-2.5"
                     style={{ backgroundColor: sol.colorHex ?? '#bae6fd' }}
                   />
                   <span className="truncate">{sol.nameFr}</span>
                 </div>
               </td>
-              <td className="whitespace-nowrap px-3 py-2.5 text-[11.5px] text-zinc-200">
+              <td className="truncate px-2 py-1.5 text-[10.5px] text-zinc-200 md:px-3 md:py-2.5 md:text-[11.5px]">
                 <ChemFormula value={sol.formulaLabel} />
               </td>
               <td className="hidden whitespace-nowrap px-3 py-2.5 text-muted-foreground md:table-cell">
@@ -316,14 +320,14 @@ export function SolutionsCatalogTable({
               </td>
               <td
                 className={cn(
-                  'whitespace-nowrap py-2.5 pl-3 pr-3 text-right text-[11px] tabular-nums',
+                  'whitespace-nowrap py-1.5 pl-2 pr-2 text-right text-[10px] tabular-nums md:py-2.5 md:pl-3 md:pr-3 md:text-[11px]',
                   sol.phEstimate === null ? 'text-muted-foreground' : 'text-zinc-200',
                 )}
               >
                 {sol.phEstimate !== null ? formatFrNumber(sol.phEstimate, 1) : '—'}
               </td>
-              <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right">
-                {onSpawnSolution && (
+              {onSpawnSolution && (
+                <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -335,8 +339,8 @@ export function SolutionsCatalogTable({
                     <Plus className="h-3 w-3 shrink-0" strokeWidth={1.7} />
                     <span>Paillasse</span>
                   </button>
-                )}
-              </td>
+                </td>
+              )}
             </tr>
           )
         })}
@@ -363,14 +367,16 @@ export function NamedReactionsTable({
   onSpawnReactionSetup?: (setup: ReactionSpawnSetup) => void
 }) {
   return (
-    <table className="w-full table-fixed border-collapse text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+    <table className="w-full table-fixed border-collapse text-left text-[10.5px] md:text-xs">
+      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
         <tr>
-          <SortTh label="Réaction" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="w-[28%] pl-4" />
+          <SortTh label="Réaction" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="w-[34%] pl-2.5 md:w-[28%] md:pl-4" />
           <th className="hidden w-28 whitespace-nowrap px-3 py-2 font-medium sm:table-cell">Type</th>
-          <th className="whitespace-nowrap px-3 py-2 font-medium">Équation</th>
+          <th className="whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2">Équation</th>
           <th className="hidden w-24 whitespace-nowrap px-3 py-2 font-medium md:table-cell">Milieu</th>
-          <th className="w-28 whitespace-nowrap px-3 py-2 pr-4 text-right font-medium">Simulation</th>
+          {onSpawnReactionSetup && (
+            <th className="w-28 whitespace-nowrap px-3 py-2 pr-4 text-right font-medium">Simulation</th>
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-border/50">
@@ -379,14 +385,15 @@ export function NamedReactionsTable({
           return (
             <tr
               key={rxn.id}
+              data-press-row=""
               onClick={() => onSelect(rxn.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="py-2.5 pl-4 pr-3 font-medium text-foreground">{rxn.nameFr}</td>
+              <td className="truncate py-1.5 pl-2.5 pr-2 font-medium text-foreground md:py-2.5 md:pl-4 md:pr-3">{rxn.nameFr}</td>
               <td className="hidden whitespace-nowrap px-3 py-2.5 text-[11px] text-muted-foreground sm:table-cell">
                 {REACTION_CATEGORY_LABEL[rxn.category] ?? rxn.category}
               </td>
-              <td className="px-3 py-2.5 text-[11.5px] text-zinc-200">
+              <td className="px-2 py-1.5 text-[10.5px] text-zinc-200 md:px-3 md:py-2.5 md:text-[11.5px]">
                 <ChemFormula value={rxn.equationDisplay} />
               </td>
               <td className="hidden whitespace-nowrap px-3 py-2.5 text-muted-foreground md:table-cell">
@@ -398,8 +405,8 @@ export function NamedReactionsTable({
                       ? 'Solide'
                       : 'Tout milieu'}
               </td>
-              <td className="whitespace-nowrap py-2 pl-2 pr-4 text-right">
-                {onSpawnReactionSetup && (
+              {onSpawnReactionSetup && (
+                <td className="whitespace-nowrap py-2 pl-2 pr-4 text-right">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -418,8 +425,8 @@ export function NamedReactionsTable({
                     <Plus className="h-3 w-3 shrink-0" strokeWidth={1.7} />
                     <span>Paillasse</span>
                   </button>
-                )}
-              </td>
+                </td>
+              )}
             </tr>
           )
         })}
@@ -444,12 +451,12 @@ export function VesselsCatalogTable({
   onSelect: (id: string) => void
 }) {
   return (
-    <table className="w-full table-fixed border-collapse text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+    <table className="w-full table-fixed border-collapse text-left text-[10.5px] md:text-xs">
+      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
         <tr>
-          <SortTh label="Verrerie" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="w-52 pl-4" />
-          <SortTh label="Capacité" activeKey={sortKey} colKey="capacity" dir={sortDir} onSort={onSort} align="right" className="w-32" />
-          <th className="whitespace-nowrap px-3 py-2 font-medium">Usage</th>
+          <SortTh label="Verrerie" activeKey={sortKey} colKey="name" dir={sortDir} onSort={onSort} className="w-32 pl-2.5 md:w-52 md:pl-4" />
+          <SortTh label="Capacité" activeKey={sortKey} colKey="capacity" dir={sortDir} onSort={onSort} align="right" className="w-20 md:w-32" />
+          <th className="whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2">Usage</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border/50">
@@ -458,28 +465,29 @@ export function VesselsCatalogTable({
           return (
             <tr
               key={v.id}
+              data-press-row=""
               onClick={() => onSelect(v.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="whitespace-nowrap py-2.5 pl-4 pr-3 font-medium text-foreground">
-                <div className="flex items-center gap-2.5">
+              <td className="whitespace-nowrap py-1.5 pl-2.5 pr-2 font-medium text-foreground md:py-2.5 md:pl-4 md:pr-3">
+                <div className="flex items-center gap-1.5 md:gap-2.5">
                   <VesselArtwork
                     vesselType={v.vesselType}
                     fillRatio={0}
                     liquidColorHex={null}
                     liquidOpacity={0}
                     size="sm"
-                    className="h-7 w-6 shrink-0"
+                    className="h-6 w-5 shrink-0 md:h-7 md:w-6"
                   />
-                  <span>{v.nameFr}</span>
+                  <span className="truncate">{v.nameFr}</span>
                 </div>
               </td>
-              <td className="whitespace-nowrap px-3 py-2.5 text-right text-[11px] tabular-nums text-zinc-200">
+              <td className="whitespace-nowrap px-2 py-1.5 text-right text-[10px] tabular-nums text-zinc-200 md:px-3 md:py-2.5 md:text-[11px]">
                 {v.availableCapacitiesMl.length > 1
                   ? `${formatCapacityMl(v.availableCapacitiesMl[0])} – ${formatCapacityMl(v.availableCapacitiesMl[v.availableCapacitiesMl.length - 1])}`
                   : formatCapacityMl(v.capacityMl)}
               </td>
-              <td className="px-3 py-2.5 text-muted-foreground">{v.descriptionShort}</td>
+              <td className="truncate px-2 py-1.5 text-muted-foreground md:whitespace-normal md:px-3 md:py-2.5">{v.descriptionShort}</td>
             </tr>
           )
         })}

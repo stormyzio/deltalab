@@ -82,8 +82,8 @@ export function AlloysCatalogTable({
   }
 
   return (
-    <table className="w-full min-w-max border-collapse text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+    <table className="w-full min-w-max border-collapse text-left text-[10.5px] md:text-xs">
+      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
         <tr>
           <SortTh
             label="Alliage"
@@ -91,7 +91,7 @@ export function AlloysCatalogTable({
             colKey="name"
             dir={sortDir}
             onSort={onSort}
-            className="min-w-[210px] pl-4 pr-4"
+            className="min-w-[115px] pl-2.5 pr-2 md:min-w-[210px] md:pl-4 md:pr-4"
           />
           {activeCols.map((col) =>
             col.sortKey ? (
@@ -109,7 +109,7 @@ export function AlloysCatalogTable({
               <th
                 key={col.id}
                 className={cn(
-                  'whitespace-nowrap px-3 py-2 font-medium',
+                  'whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2',
                   col.align === 'right' && 'text-right',
                   col.widthClass,
                 )}
@@ -118,7 +118,9 @@ export function AlloysCatalogTable({
               </th>
             ),
           )}
-          <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
+          {onSpawnAlloy && (
+            <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-border/50">
@@ -127,13 +129,14 @@ export function AlloysCatalogTable({
           return (
             <tr
               key={al.id}
+              data-press-row=""
               onClick={() => onSelect(al.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="whitespace-nowrap py-2.5 pl-4 pr-4 font-medium text-foreground">
-                <div className="flex min-w-0 items-center gap-2">
+              <td className="max-w-[140px] whitespace-nowrap py-1.5 pl-2.5 pr-2 font-medium text-foreground md:max-w-none md:py-2.5 md:pl-4 md:pr-4">
+                <div className="flex min-w-0 items-center gap-1.5 md:gap-2">
                   <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/20"
+                    className="h-2 w-2 shrink-0 rounded-sm border border-white/20 md:h-2.5 md:w-2.5"
                     style={{ backgroundColor: al.colorHex }}
                   />
                   <span className="truncate">
@@ -145,15 +148,15 @@ export function AlloysCatalogTable({
                 <td
                   key={col.id}
                   className={cn(
-                    'whitespace-nowrap px-3 py-2.5',
+                    'whitespace-nowrap px-2 py-1.5 md:px-3 md:py-2.5',
                     col.align === 'right' && 'text-right',
                   )}
                 >
                   {renderAlloyCell(al, col.id)}
                 </td>
               ))}
-              <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right">
-                {onSpawnAlloy && (
+              {onSpawnAlloy && (
+                <td className="whitespace-nowrap py-1.5 pl-2 pr-4 text-right">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -165,8 +168,8 @@ export function AlloysCatalogTable({
                     <Plus className="h-3 w-3 shrink-0" strokeWidth={1.7} />
                     <span>Paillasse</span>
                   </button>
-                )}
-              </td>
+                </td>
+              )}
             </tr>
           )
         })}

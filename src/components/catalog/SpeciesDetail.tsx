@@ -59,8 +59,8 @@ export function SpeciesDetail({
   onJumpToElement: (symbol: string) => void
   onJumpToSpecies: (id: string) => void
   onJumpToSolution: (id: string) => void
-  onSpawn: () => void
-  onEditLewis: () => void
+  onSpawn?: () => void
+  onEditLewis?: () => void
   onOpenInCohesion?: (solidId: string, mode?: 'cohesion' | 'dissolution') => void
   onSpawnReactionSetup?: (setup: ReactionSpawnSetup) => void
 }) {
@@ -125,10 +125,12 @@ export function SpeciesDetail({
           </p>
         </div>
 
-        <Button size="sm" variant="secondary" className="shrink-0" onClick={onSpawn}>
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
-          <span>Paillasse</span>
-        </Button>
+        {onSpawn && (
+          <Button size="sm" variant="secondary" className="shrink-0" onClick={onSpawn}>
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <span>Paillasse</span>
+          </Button>
+        )}
       </div>
 
       <MolecularRepresentationSection

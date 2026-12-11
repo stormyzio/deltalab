@@ -27,7 +27,7 @@ export function PeriodicTopToolbar({
 }: PeriodicTopToolbarProps) {
   return (
     /* Top toolbar: fixed height so switching Tableau ↔ Classement causes zero vertical shift */
-    <div className="flex h-10 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-panel px-4">
+    <div className="no-scrollbar flex h-9 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-panel px-2.5 md:h-10 md:px-4">
       <div className="flex shrink-0 items-center gap-2">
         <div className="flex h-6 shrink-0 items-center">
           <DualSwitch
@@ -103,8 +103,8 @@ export function PeriodicFilterStrip({
   rightSlot,
 }: PeriodicFilterStripProps) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background px-4 py-1.5">
-        <div className="flex flex-wrap items-center gap-1">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background px-2.5 py-1 md:flex-wrap md:px-4 md:py-1.5">
+        <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto md:flex-wrap">
           <button
             type="button"
             onClick={() => onCategoryFilterChange('all')}
@@ -117,7 +117,7 @@ export function PeriodicFilterStrip({
           >
             Toutes familles
           </button>
-          <div className="flex flex-wrap items-center gap-0.5">
+          <div className="flex shrink-0 flex-nowrap items-center gap-0.5 md:flex-wrap">
             {ELEMENT_CATEGORIES.map((cat) => {
               const meta = CATEGORY_META[cat]
               const isActive = categoryFilter === cat

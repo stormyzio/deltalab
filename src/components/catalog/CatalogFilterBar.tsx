@@ -60,8 +60,8 @@ export function CatalogFilterBar({
   columnPickerSlot,
 }: CatalogFilterBarProps) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background px-4 py-1.5 select-none">
-      <div className="flex flex-wrap items-center gap-1">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background px-2.5 py-1 select-none md:flex-wrap md:px-4 md:py-1.5">
+      <div className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto md:flex-wrap">
         {section === 'species' && (
           <>
             {(
@@ -215,8 +215,8 @@ export function CatalogFilterBar({
           )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="inline-block min-w-[88px] shrink-0 whitespace-nowrap text-right text-[10.5px] tabular-nums text-muted-foreground">
+      <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
+        <span className="inline-block min-w-[68px] shrink-0 whitespace-nowrap text-right text-[10px] tabular-nums text-muted-foreground md:min-w-[88px] md:text-[10.5px]">
           {activeCount} résultat{activeCount > 1 ? 's' : ''}
         </span>
         {columnPickerSlot}

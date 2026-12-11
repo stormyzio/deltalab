@@ -64,10 +64,10 @@ export const AtomTile = memo(function AtomTile({
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`,
+        transform: `translate(${node.x}px, ${node.y}px) translate(-50%, -50%)`,
       }}
       className={cn(
-        'pointer-events-auto absolute will-change-transform',
+        'pointer-events-auto absolute',
         altCopy ? 'cursor-copy' : 'cursor-grab active:cursor-grabbing',
       )}
     >
@@ -138,7 +138,7 @@ export const MoleculeTile = memo(function MoleculeTile({
   const shapeClass = isIon
     ? 'rounded-xl border border-zinc-700/90 bg-panel/95 px-2.5 py-2'
     : effectivePhase === 'gas'
-      ? 'rounded-full border border-dashed border-zinc-500/80 bg-card/75 px-3.5 py-2 backdrop-blur-[2px]'
+      ? 'rounded-full border border-dashed border-zinc-500/80 bg-card/85 px-3.5 py-2'
       : effectivePhase === 'liquid'
         ? 'rounded-2xl border border-border bg-card px-3 py-2'
         : 'rounded-md border border-zinc-700/90 border-b-2 border-b-zinc-600/85 bg-card px-2.5 py-2'
@@ -151,10 +151,10 @@ export const MoleculeTile = memo(function MoleculeTile({
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`,
+        transform: `translate(${node.x}px, ${node.y}px) translate(-50%, -50%)`,
       }}
       className={cn(
-        'pointer-events-auto absolute will-change-transform',
+        'pointer-events-auto absolute',
         altCopy ? 'cursor-copy' : 'cursor-grab active:cursor-grabbing',
       )}
     >
@@ -249,10 +249,10 @@ export const SolidBlockTile = memo(function SolidBlockTile({
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`,
+        transform: `translate(${node.x}px, ${node.y}px) translate(-50%, -50%)`,
       }}
       className={cn(
-        'pointer-events-auto absolute will-change-transform',
+        'pointer-events-auto absolute',
         altCopy ? 'cursor-copy' : 'cursor-grab active:cursor-grabbing',
       )}
     >
@@ -408,10 +408,10 @@ export const FlaskTile = memo(function FlaskTile({
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`,
+        transform: `translate(${node.x}px, ${node.y}px) translate(-50%, -50%)`,
       }}
       className={cn(
-        'group pointer-events-auto absolute will-change-transform',
+        'group pointer-events-auto absolute',
         altCopy ? 'cursor-copy' : 'cursor-grab active:cursor-grabbing',
       )}
     >
@@ -697,10 +697,10 @@ export const GasCollectorTile = memo(function GasCollectorTile({
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`,
+        transform: `translate(${node.x}px, ${node.y}px) translate(-50%, -50%)`,
       }}
       className={cn(
-        'group pointer-events-auto absolute will-change-transform',
+        'group pointer-events-auto absolute',
         altCopy ? 'cursor-copy' : 'cursor-grab active:cursor-grabbing',
       )}
     >
@@ -889,10 +889,10 @@ export const ThermalChamberTile = memo(function ThermalChamberTile({
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%)`,
+        transform: `translate(${node.x}px, ${node.y}px) translate(-50%, -50%)`,
       }}
       className={cn(
-        'group pointer-events-auto absolute will-change-transform',
+        'group pointer-events-auto absolute',
         altCopy ? 'cursor-copy' : 'cursor-grab active:cursor-grabbing',
       )}
     >

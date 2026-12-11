@@ -85,26 +85,14 @@
   }
 
   * {
-    scrollbar-width: thin;
-    scrollbar-color: #27272f transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    background-color: #27272f;
-    border-radius: 9999px;
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: #3f3f49;
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   :focus-visible {
@@ -273,5 +261,54 @@
   .animate-dl-stir,
   .animate-dl-drip {
     animation: none !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  a {
+    touch-action: manipulation;
+    transition:
+      transform 95ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 95ms ease-out;
+  }
+
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active,
+  [role='tab']:active,
+  a:active {
+    transform: scale(0.96);
+    opacity: 0.84;
+  }
+
+  [data-press-row]:not(:disabled) {
+    touch-action: manipulation;
+    transition:
+      transform 95ms ease-out,
+      background-color 95ms ease-out;
+  }
+
+  [data-press-row]:not(:disabled):active {
+    transform: scale(0.988);
+    background-color: var(--accent);
   }
 }

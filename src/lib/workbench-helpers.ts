@@ -23,6 +23,7 @@ export function parseViewFromHash(hash: string): AppView {
   if (hash === '#radioactivite') return 'radioactivity'
   if (hash === '#pile' && !HIDDEN_FEATURES.cell) return 'cell'
   if (hash === '#cohesion') return 'cohesion'
+  if (hash === '#lentille' || hash === '#optique') return 'lens'
   return 'workbench'
 }
 

@@ -522,9 +522,9 @@ export function LabCanvas({
       pendingWheelViewportRef.current = nextVp
       viewportRef.current = nextVp
 
-      // Immediate GPU transform update without waiting for React
+      // Immediate 2D transform update without waiting for React
       if (worldLayerRef.current) {
-        worldLayerRef.current.style.transform = `translate3d(${nextVp.x}px, ${nextVp.y}px, 0) scale(${nextVp.zoom})`
+        worldLayerRef.current.style.transform = `translate(${nextVp.x}px, ${nextVp.y}px) scale(${nextVp.zoom})`
       }
       const nextDot = Math.max(14, 24 * nextVp.zoom)
       el.style.backgroundSize = `${nextDot}px ${nextDot}px`
@@ -537,7 +537,15 @@ export function LabCanvas({
         wheelCommitTimerRef.current = null
         const committed = pendingWheelViewportRef.current
         pendingWheelViewportRef.current = null
-        if (committed) onViewportChange(committed)
+        if (committed) {
+          const rounded: ViewportTransform = {
+            zoom: committed.zoom,
+            x: Math.round(committed.x),
+            y: Math.round(committed.y),
+          }
+          viewportRef.current = rounded
+          onViewportChange(rounded)
+        }
       }, 90)
     }
 
@@ -796,7 +804,7 @@ export function LabCanvas({
           const nextVp = { ...vp, x: pan.currentX, y: pan.currentY }
           viewportRef.current = nextVp
           if (worldLayerRef.current) {
-            worldLayerRef.current.style.transform = `translate3d(${nextVp.x}px, ${nextVp.y}px, 0) scale(${nextVp.zoom})`
+            worldLayerRef.current.style.transform = `translate(${nextVp.x}px, ${nextVp.y}px) scale(${nextVp.zoom})`
           }
           if (canvasRef.current) {
             canvasRef.current.style.backgroundPosition = `${nextVp.x}px ${nextVp.y}px`
@@ -907,7 +915,7 @@ export function LabCanvas({
             for (const u of drag.lastUpdates) {
               const el = nodeElMapRef.current.get(u.id)
               if (el) {
-                el.style.transform = `translate3d(${u.x}px, ${u.y}px, 0) translate(-50%, -50%)`
+                el.style.transform = `translate(${u.x}px, ${u.y}px) translate(-50%, -50%)`
                 el.style.zIndex = '15'
               }
             }
@@ -1176,7 +1184,7 @@ export function LabCanvas({
           const origin = drag.origins.get(drag.primaryNodeId)
           const el = nodeElMapRef.current.get(drag.primaryNodeId)
           if (origin && el) {
-            el.style.transform = `translate3d(${origin.x}px, ${origin.y}px, 0) translate(-50%, -50%)`
+            el.style.transform = `translate(${origin.x}px, ${origin.y}px) translate(-50%, -50%)`
           }
           connectionsLayerRef.current?.syncLivePositions()
         }
@@ -1359,8 +1367,8 @@ export function LabCanvas({
     const ratio = nextZoom / viewport.zoom
     onViewportChange({
       zoom: nextZoom,
-      x: cx - (cx - viewport.x) * ratio,
-      y: cy - (cy - viewport.y) * ratio,
+      x: Math.round(cx - (cx - viewport.x) * ratio),
+      y: Math.round(cy - (cy - viewport.y) * ratio),
     })
   }
 
@@ -1444,12 +1452,12 @@ export function LabCanvas({
         </div>
       )}
 
-      {/* World transform layer (GPU-accelerated) */}
+      {/* World transform layer */}
       <div
         ref={worldLayerRef}
-        className="pointer-events-none absolute inset-0 origin-top-left will-change-transform"
+        className="pointer-events-none absolute inset-0 origin-top-left"
         style={{
-          transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`,
+          transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
         }}
       >
         <CanvasConnectionsLayer

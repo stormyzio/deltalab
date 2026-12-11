@@ -37,7 +37,7 @@ function RankTh({
   return (
     <th
       className={cn(
-        'whitespace-nowrap px-3 py-2 font-medium',
+        'whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2',
         align === 'right' && 'text-right',
         className,
       )}
@@ -191,12 +191,12 @@ export function PeriodicRankingTable({
   }
 
   return (
-    <table className="w-full min-w-max border-collapse text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+    <table className="w-full min-w-max border-collapse text-left text-[10.5px] md:text-xs">
+      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
         <tr>
-          <RankTh label="Z" colKey="atomicNumber" activeKey={sortKey} dir={sortDir} onSort={onSort} className="w-14 pl-4" />
-          <th className="w-16 whitespace-nowrap px-2 py-2 font-medium">Sym.</th>
-          <RankTh label="Élément" colKey="name" activeKey={sortKey} dir={sortDir} onSort={onSort} className="min-w-[130px]" />
+          <RankTh label="Z" colKey="atomicNumber" activeKey={sortKey} dir={sortDir} onSort={onSort} className="w-9 pl-2.5 pr-1 md:w-14 md:pl-4" />
+          <th className="w-11 whitespace-nowrap px-1.5 py-1.5 font-medium md:w-16 md:px-2 md:py-2">Sym.</th>
+          <RankTh label="Élément" colKey="name" activeKey={sortKey} dir={sortDir} onSort={onSort} className="min-w-[92px] md:min-w-[130px]" />
           {activeCols.map((col) =>
             col.sortKey ? (
               <RankTh
@@ -213,7 +213,7 @@ export function PeriodicRankingTable({
               <th
                 key={col.id}
                 className={cn(
-                  'whitespace-nowrap px-3 py-2 font-medium',
+                  'whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2',
                   col.align === 'right' && 'text-right',
                   col.widthClass,
                 )}
@@ -232,6 +232,7 @@ export function PeriodicRankingTable({
           return (
             <tr
               key={el.atomicNumber}
+              data-press-row=""
               onClick={() => onSelectZ(el.atomicNumber)}
               className={cn(
                 isExact
@@ -241,13 +242,13 @@ export function PeriodicRankingTable({
                     : 'hover:bg-accent/40',
               )}
             >
-              <td className="whitespace-nowrap py-2 pl-4 pr-2 text-[11px] tabular-nums text-muted-foreground">
+              <td className="whitespace-nowrap py-1.5 pl-2.5 pr-1 text-[10px] tabular-nums text-muted-foreground md:py-2 md:pl-4 md:pr-2 md:text-[11px]">
                 {el.atomicNumber}
               </td>
-              <td className="whitespace-nowrap px-2 py-2">
+              <td className="whitespace-nowrap px-1.5 py-1.5 md:px-2 md:py-2">
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1.5 font-semibold',
+                    'inline-flex items-center gap-1 font-semibold md:gap-1.5',
                     isExact ? 'text-sky-300' : 'text-foreground',
                   )}
                   style={!isExact ? { color: cat.accentHex } : undefined}
@@ -255,14 +256,14 @@ export function PeriodicRankingTable({
                   {el.symbol}
                 </span>
               </td>
-              <td className="whitespace-nowrap px-3 py-2 text-zinc-200">{el.nameFr}</td>
+              <td className="max-w-[110px] truncate px-2 py-1.5 text-zinc-200 md:max-w-none md:px-3 md:py-2">{el.nameFr}</td>
               {activeCols.map((col) => (
                 <td
                   key={col.id}
                   className={cn(
-                    'whitespace-nowrap px-3 py-2',
+                    'whitespace-nowrap px-2 py-1.5 md:px-3 md:py-2',
                     col.align === 'right' && 'text-right',
-                    col.id === 'discoveryYear' && 'pr-4',
+                    col.id === 'discoveryYear' && 'pr-2.5 md:pr-4',
                   )}
                 >
                   {renderCell(el, col.id)}

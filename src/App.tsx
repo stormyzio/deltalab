@@ -29,12 +29,14 @@ import { type PendingMergeState, parseViewFromHash } from '@/lib/workbench-helpe
 import { useExternalDockDrag } from '@/hooks/useExternalDockDrag'
 import { useFlaskCoreActions } from '@/hooks/useFlaskCoreActions'
 import { useFlaskReactionAndTransfer } from '@/hooks/useFlaskReactionAndTransfer'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useLabSimulation } from '@/hooks/useLabSimulation'
 import { useWorkbenchSelectionActions } from '@/hooks/useWorkbenchSelectionActions'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { type CatalogJumpRequest, CatalogPage } from '@/components/CatalogPage'
 import { ExternalDragGhost } from '@/components/ExternalDragGhost'
 import { type AppView, Header } from '@/components/Header'
+import { MobileBottomNav } from '@/components/MobileBottomNav'
 import {
   type CatalogJumpTarget,
   InspectorPanel,
@@ -60,6 +62,7 @@ import {
   type CohesionJumpRequest,
   CohesionPage,
 } from '@/components/CohesionPage'
+import { ThinLensPage } from '@/components/ThinLensPage'
 import { ToolboxDock } from '@/components/ToolboxDock'
 import type { CatalogSection, ReactionSpawnSetup } from '@/components/catalog/CatalogShared'
 
@@ -214,11 +217,28 @@ export default function App() {
     [],
   )
 
-  const [activeView, setActiveView] = useState<AppView>(() =>
-    parseViewFromHash(window.location.hash),
-  )
+  const isMobile = useIsMobile(768)
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    const parsed = parseViewFromHash(window.location.hash)
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(max-width: 767px)').matches &&
+      (parsed === 'workbench' || parsed === 'lewis')
+    ) {
+      return 'periodic'
+    }
+    return parsed
+  })
+  const effectiveView: AppView =
+    isMobile && (activeView === 'workbench' || activeView === 'lewis')
+      ? 'periodic'
+      : activeView
+  const [lastCatalogSection, setLastCatalogSection] = useState<CatalogSection>(() => {
+    const parsed = parseViewFromHash(window.location.hash)
+    return isCatalogSectionView(parsed) ? parsed : 'species'
+  })
   const [visitedViews, setVisitedViews] = useState<Set<AppView>>(
-    () => new Set([parseViewFromHash(window.location.hash), 'workbench']),
+    () => new Set([activeView, 'workbench', 'periodic']),
   )
   const [lewisBuilderSeed, setLewisBuilderSeed] = useState<{
     key: number
@@ -449,51 +469,67 @@ export default function App() {
     })
   }, [])
 
-  const handleViewChange = useCallback((nextView: AppView) => {
-    const next: AppView =
-      nextView === 'cell' && HIDDEN_FEATURES.cell ? 'workbench' : nextView
-    setActiveView(next)
-    setVisitedViews((prev) => {
-      if (prev.has(next)) return prev
-      const copy = new Set(prev)
-      copy.add(next)
-      return copy
-    })
-    setPendingMerge(null)
-    const targetHash =
-      next === 'species'
-        ? '#especes'
-        : next === 'solutions'
-          ? '#solutions'
-          : next === 'reactions'
-            ? '#reactions'
-            : next === 'vessels'
-              ? '#verrerie'
-              : next === 'alloys'
-                ? '#alliages'
-                : next === 'crystals'
-                  ? '#cristaux'
-                  : next === 'lewis'
-                    ? '#lewis'
-                    : next === 'equations'
-                      ? '#equations'
-                      : next === 'periodic'
-                        ? '#tableau'
-                        : next === 'radioactivity'
-                          ? '#radioactivite'
-                          : next === 'cell'
-                            ? '#pile'
-                            : next === 'cohesion'
-                              ? '#cohesion'
-                              : ''
-    if (window.location.hash !== targetHash) {
-      window.history.replaceState(null, '', targetHash || window.location.pathname)
-    }
-  }, [])
+  const handleViewChange = useCallback(
+    (nextView: AppView) => {
+      let next: AppView =
+        nextView === 'cell' && HIDDEN_FEATURES.cell ? 'workbench' : nextView
+      if (isMobile && (next === 'workbench' || next === 'lewis')) {
+        next = 'periodic'
+      }
+      if (isCatalogSectionView(next)) {
+        setLastCatalogSection(next)
+      }
+      setActiveView(next)
+      setVisitedViews((prev) => {
+        if (prev.has(next)) return prev
+        const copy = new Set(prev)
+        copy.add(next)
+        return copy
+      })
+      setPendingMerge(null)
+      const targetHash =
+        next === 'species'
+          ? '#especes'
+          : next === 'solutions'
+            ? '#solutions'
+            : next === 'reactions'
+              ? '#reactions'
+              : next === 'vessels'
+                ? '#verrerie'
+                : next === 'alloys'
+                  ? '#alliages'
+                  : next === 'crystals'
+                    ? '#cristaux'
+                    : next === 'lewis'
+                      ? '#lewis'
+                      : next === 'equations'
+                        ? '#equations'
+                        : next === 'periodic'
+                          ? '#tableau'
+                          : next === 'radioactivity'
+                            ? '#radioactivite'
+                            : next === 'cell'
+                              ? '#pile'
+                              : next === 'cohesion'
+                                ? '#cohesion'
+                                : next === 'lens'
+                                  ? '#lentille'
+                                  : ''
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', targetHash || window.location.pathname)
+      }
+    },
+    [isMobile],
+  )
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = parseViewFromHash(window.location.hash)
+      const parsed = parseViewFromHash(window.location.hash)
+      const next =
+        isMobile && (parsed === 'workbench' || parsed === 'lewis') ? 'periodic' : parsed
+      if (isCatalogSectionView(next)) {
+        setLastCatalogSection(next)
+      }
       setActiveView(next)
       setVisitedViews((prev) => {
         if (prev.has(next)) return prev
@@ -504,7 +540,7 @@ export default function App() {
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
-  }, [])
+  }, [isMobile])
 
   useEffect(() => {
     if (activeView === 'workbench' && viewport.x === 0 && viewport.y === 0) {
@@ -1000,13 +1036,14 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={240} disableHoverableContent>
-      <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
+      <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground">
         <Header
-          activeView={activeView}
+          activeView={effectiveView}
           onViewChange={handleViewChange}
           summary={summary}
           mobilePanelOpen={mobilePanelOpen}
           onToggleMobilePanel={() => setMobilePanelOpen((o) => !o)}
+          isMobile={isMobile}
         />
 
         {loadError ? (
@@ -1026,32 +1063,36 @@ export default function App() {
               visitedViews.has('crystals')) && (
               <div
                 className={
-                  isCatalogSectionView(activeView)
+                  isCatalogSectionView(effectiveView)
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
               >
                 <CatalogPage
                   catalog={catalog}
-                  section={isCatalogSectionView(activeView) ? activeView : 'species'}
+                  section={isCatalogSectionView(effectiveView) ? effectiveView : 'species'}
                   onSectionChange={handleViewChange}
                   jumpTarget={catalogJumpTarget}
-                  active={isCatalogSectionView(activeView)}
-                  onSpawnToWorkbench={handleCatalogSpawn}
-                  onSpawnAlloy={workbench.handleSpawnAlloy}
-                  onSpawnSolution={(sol) => void workbench.handleSpawnSolution(sol)}
-                  onSpawnReactionSetup={handleCatalogSpawnReaction}
-                  onOpenInLewisBuilder={handleCatalogOpenLewis}
+                  active={isCatalogSectionView(effectiveView)}
+                  onSpawnToWorkbench={isMobile ? undefined : handleCatalogSpawn}
+                  onSpawnAlloy={isMobile ? undefined : workbench.handleSpawnAlloy}
+                  onSpawnSolution={
+                    isMobile ? undefined : (sol) => void workbench.handleSpawnSolution(sol)
+                  }
+                  onSpawnReactionSetup={
+                    isMobile ? undefined : handleCatalogSpawnReaction
+                  }
+                  onOpenInLewisBuilder={isMobile ? undefined : handleCatalogOpenLewis}
                   onOpenElementInPeriodic={handleOpenElementInPeriodic}
                   onOpenInCohesion={handleOpenInCohesion}
                 />
               </div>
             )}
 
-            {visitedViews.has('periodic') && (
+            {(visitedViews.has('periodic') || effectiveView === 'periodic') && (
               <div
                 className={
-                  activeView === 'periodic'
+                  effectiveView === 'periodic'
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
@@ -1059,9 +1100,11 @@ export default function App() {
                 <PeriodicTablePage
                   catalog={catalog}
                   jumpTarget={periodicJumpTarget}
-                  active={activeView === 'periodic'}
-                  onSpawnToWorkbench={handleCatalogSpawn}
-                  onSpawnSolidElement={workbench.handleSpawnSolidElement}
+                  active={effectiveView === 'periodic'}
+                  onSpawnToWorkbench={isMobile ? undefined : handleCatalogSpawn}
+                  onSpawnSolidElement={
+                    isMobile ? undefined : workbench.handleSpawnSolidElement
+                  }
                   onJumpToSpecies={handleOpenSpeciesInCatalog}
                   onOpenInRadioactivity={handleOpenInRadioactivity}
                 />
@@ -1071,7 +1114,7 @@ export default function App() {
             {visitedViews.has('radioactivity') && (
               <div
                 className={
-                  activeView === 'radioactivity'
+                  effectiveView === 'radioactivity'
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
@@ -1079,7 +1122,7 @@ export default function App() {
                 <RadioactivityPage
                   catalog={catalog}
                   jumpTarget={radioactivityJumpTarget}
-                  active={activeView === 'radioactivity'}
+                  active={effectiveView === 'radioactivity'}
                   onOpenElementInPeriodic={handleOpenElementInPeriodic}
                 />
               </div>
@@ -1088,14 +1131,14 @@ export default function App() {
             {!HIDDEN_FEATURES.cell && visitedViews.has('cell') && (
               <div
                 className={
-                  activeView === 'cell'
+                  effectiveView === 'cell'
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
               >
                 <ElectrochemicalCellPage
                   catalog={catalog}
-                  active={activeView === 'cell'}
+                  active={effectiveView === 'cell'}
                 />
               </div>
             )}
@@ -1103,7 +1146,7 @@ export default function App() {
             {visitedViews.has('cohesion') && (
               <div
                 className={
-                  activeView === 'cohesion'
+                  effectiveView === 'cohesion'
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
@@ -1111,7 +1154,7 @@ export default function App() {
                 <CohesionPage
                   catalog={catalog}
                   jumpTarget={cohesionJumpTarget}
-                  active={activeView === 'cohesion'}
+                  active={effectiveView === 'cohesion'}
                 />
               </div>
             )}
@@ -1119,25 +1162,39 @@ export default function App() {
             {visitedViews.has('equations') && (
               <div
                 className={
-                  activeView === 'equations'
+                  effectiveView === 'equations'
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
               >
                 <EquationSolverPage
                   catalog={catalog}
-                  active={activeView === 'equations'}
-                  onSpawnReactionSetup={handleCatalogSpawnReaction}
+                  active={effectiveView === 'equations'}
+                  onSpawnReactionSetup={
+                    isMobile ? undefined : handleCatalogSpawnReaction
+                  }
                   onOpenSpeciesInCatalog={handleOpenSpeciesInCatalog}
-                  onOpenInLewisBuilder={handleCatalogOpenLewis}
+                  onOpenInLewisBuilder={isMobile ? undefined : handleCatalogOpenLewis}
                 />
               </div>
             )}
 
-            {visitedViews.has('lewis') && (
+            {visitedViews.has('lens') && (
               <div
                 className={
-                  activeView === 'lewis'
+                  effectiveView === 'lens'
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                    : 'hidden'
+                }
+              >
+                <ThinLensPage active={effectiveView === 'lens'} />
+              </div>
+            )}
+
+            {!isMobile && visitedViews.has('lewis') && (
+              <div
+                className={
+                  effectiveView === 'lewis'
                     ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
                     : 'hidden'
                 }
@@ -1146,7 +1203,7 @@ export default function App() {
                   key={`lewis-${lewisBuilderSeed.key}`}
                   catalog={catalog}
                   initialSpecies={lewisBuilderSeed.species}
-                  active={activeView === 'lewis'}
+                  active={effectiveView === 'lewis'}
                   onAddSpeciesToWorkbench={workbench.handleAddFromLewisBuilder}
                   onOpenSpeciesInCatalog={handleOpenSpeciesInCatalog}
                 />
@@ -1155,7 +1212,7 @@ export default function App() {
 
             <div
               className={
-                activeView === 'workbench'
+                !isMobile && effectiveView === 'workbench'
                   ? 'relative flex min-h-0 flex-1 overflow-hidden'
                   : 'hidden'
               }
@@ -1366,6 +1423,12 @@ export default function App() {
             </div>
           </>
         )}
+
+        <MobileBottomNav
+          activeView={effectiveView}
+          lastCatalogSection={lastCatalogSection}
+          onViewChange={handleViewChange}
+        />
 
         <ExternalDragGhost
           externalDrag={externalDrag}

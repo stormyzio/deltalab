@@ -106,8 +106,8 @@ export function CrystalsCatalogTable({
   }
 
   return (
-    <table className="w-full min-w-max border-collapse text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[11px] text-muted-foreground">
+    <table className="w-full min-w-max border-collapse text-left text-[10.5px] md:text-xs">
+      <thead className="sticky top-0 z-10 border-b border-border bg-panel/95 text-[10px] text-muted-foreground md:text-[11px]">
         <tr>
           <SortTh
             label="Cristal"
@@ -115,9 +115,9 @@ export function CrystalsCatalogTable({
             colKey="name"
             dir={sortDir}
             onSort={onSort}
-            className="min-w-[190px] pl-4 pr-3"
+            className="min-w-[105px] pl-2.5 pr-2 md:min-w-[190px] md:pl-4 md:pr-3"
           />
-          <th className="w-28 whitespace-nowrap px-3 py-2 font-medium">Formule</th>
+          <th className="w-20 whitespace-nowrap px-2 py-1.5 font-medium md:w-28 md:px-3 md:py-2">Formule</th>
           {activeCols.map((col) =>
             col.sortKey ? (
               <SortTh
@@ -134,7 +134,7 @@ export function CrystalsCatalogTable({
               <th
                 key={col.id}
                 className={cn(
-                  'whitespace-nowrap px-3 py-2 font-medium',
+                  'whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2',
                   col.align === 'right' && 'text-right',
                   col.widthClass,
                 )}
@@ -143,7 +143,7 @@ export function CrystalsCatalogTable({
               </th>
             ),
           )}
-          <th className="w-24 whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium" />
+          <th className="w-20 whitespace-nowrap py-1.5 pl-2 pr-2.5 text-right font-medium md:w-24 md:py-2 md:pr-4" />
         </tr>
       </thead>
       <tbody className="divide-y divide-border/50">
@@ -152,27 +152,28 @@ export function CrystalsCatalogTable({
           return (
             <tr
               key={cr.id}
+              data-press-row=""
               onClick={() => onSelect(cr.id)}
               onDoubleClick={() => onInspectCrystal(cr.id)}
               className={cn(isSel ? 'bg-accent/80' : 'hover:bg-accent/40')}
             >
-              <td className="whitespace-nowrap py-2.5 pl-4 pr-3 font-medium text-foreground">
-                <div className="flex min-w-0 items-center gap-2">
+              <td className="max-w-[130px] whitespace-nowrap py-1.5 pl-2.5 pr-2 font-medium text-foreground md:max-w-none md:py-2.5 md:pl-4 md:pr-3">
+                <div className="flex min-w-0 items-center gap-1.5 md:gap-2">
                   <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/20"
+                    className="h-2 w-2 shrink-0 rounded-sm border border-white/20 md:h-2.5 md:w-2.5"
                     style={{ backgroundColor: cr.colorHex }}
                   />
                   <span className="truncate">{cr.nameFr}</span>
                 </div>
               </td>
-              <td className="whitespace-nowrap px-3 py-2.5 text-zinc-200">
+              <td className="whitespace-nowrap px-2 py-1.5 text-zinc-200 md:px-3 md:py-2.5">
                 <ChemFormula value={cr.displayFormula} />
               </td>
               {activeCols.map((col) => (
                 <td
                   key={col.id}
                   className={cn(
-                    'whitespace-nowrap px-3 py-2.5',
+                    'whitespace-nowrap px-2 py-1.5 md:px-3 md:py-2.5',
                     col.align === 'right' && 'text-right',
                   )}
                 >

@@ -81,9 +81,9 @@ const ARROW_REGEX = /\s*(<=>|<->|⇌|->|=>|→|=)\s*/
 interface EquationSolverPageProps {
   catalog: FullCatalogResponse | null
   active?: boolean
-  onSpawnReactionSetup: (setup: ReactionSpawnSetup) => void
+  onSpawnReactionSetup?: (setup: ReactionSpawnSetup) => void
   onOpenSpeciesInCatalog: (speciesId: string) => void
-  onOpenInLewisBuilder: (species: SpeciesRecord) => void
+  onOpenInLewisBuilder?: (species: SpeciesRecord) => void
 }
 
 function stateToShortTag(st: PhysicalState | null): 's' | 'l' | 'g' | 'aq' | null {
@@ -635,7 +635,7 @@ export const EquationSolverPage = memo(function EquationSolverPage({
   }
 
   const canSpawnToWorkbench = useMemo(() => {
-    if (!result.ok) return false
+    if (!onSpawnReactionSetup || !result.ok) return false
     const nonWaterMatched = result.reactants.filter(
       (r) => r.matchedSpecies && r.matchedSpecies.id !== 'h2o',
     )
@@ -643,10 +643,10 @@ export const EquationSolverPage = memo(function EquationSolverPage({
       nonWaterMatched.length > 0 &&
       result.reactants.every((r) => Boolean(r.matchedSpecies))
     )
-  }, [result])
+  }, [onSpawnReactionSetup, result])
 
   const handleSendToWorkbench = () => {
-    if (!result.ok || !stoich || !canSpawnToWorkbench) return
+    if (!onSpawnReactionSetup || !result.ok || !stoich || !canSpawnToWorkbench) return
     const reactantsSetup = result.reactants
       .filter((r) => r.matchedSpecies && r.matchedSpecies.id !== 'h2o')
       .map((r, idx) => ({
@@ -683,7 +683,7 @@ export const EquationSolverPage = memo(function EquationSolverPage({
         </TooltipTrigger>
         <TooltipContent side="top">Fiche catalogue</TooltipContent>
       </Tooltip>
-      {species.kind !== 'element_substance' && (
+      {onOpenInLewisBuilder && species.kind !== 'element_substance' && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -704,8 +704,8 @@ export const EquationSolverPage = memo(function EquationSolverPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background select-none">
       {/* Top preset & quick action bar */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel px-4">
-        <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border bg-panel px-2.5 md:h-10 md:gap-3 md:px-4">
+        <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
           <span className="mr-1.5 shrink-0 text-[11px] font-medium text-muted-foreground">
             Exemples
           </span>
@@ -763,8 +763,8 @@ export const EquationSolverPage = memo(function EquationSolverPage({
       {/* Main split workspace */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Main scroll area */}
-        <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
-          <div className="mx-auto max-w-4xl space-y-5">
+        <div className="min-w-0 flex-1 overflow-y-auto px-3 py-2.5 md:px-6 md:py-5">
+          <div className="mx-auto max-w-4xl space-y-3.5 md:space-y-5">
             {/* 1. Single unified equation input + compact helper strip */}
             <section className="space-y-2">
               <div className="relative">
@@ -1077,7 +1077,7 @@ export const EquationSolverPage = memo(function EquationSolverPage({
                   </div>
 
                   {/* Hero balanced equation */}
-                  <div className="overflow-x-auto py-2 text-[20px] leading-relaxed tracking-tight text-foreground sm:text-[22px] select-text">
+                  <div className="overflow-x-auto py-1 text-[16px] leading-relaxed tracking-tight text-foreground sm:py-2 sm:text-[22px] select-text">
                     <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       {result.reactants.map((r, idx) => (
                         <span key={`br-${idx}`} className="inline-flex items-baseline">

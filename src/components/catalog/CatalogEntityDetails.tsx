@@ -217,7 +217,7 @@ export function VesselDetail({
   onSpawn,
 }: {
   vessel: VesselRecord
-  onSpawn: () => void
+  onSpawn?: () => void
 }) {
   return (
     <div className="space-y-4">
@@ -240,10 +240,12 @@ export function VesselDetail({
           </div>
         </div>
 
-        <Button size="sm" variant="secondary" className="shrink-0" onClick={onSpawn}>
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
-          <span>Paillasse</span>
-        </Button>
+        {onSpawn && (
+          <Button size="sm" variant="secondary" className="shrink-0" onClick={onSpawn}>
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <span>Paillasse</span>
+          </Button>
+        )}
       </div>
 
       <p className="border-t border-border/60 pt-3.5 text-xs text-zinc-300">

@@ -1,5 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Atom,
+  Beaker,
+  Box,
+  Droplets,
+  Gem,
+  Search,
+  X,
+} from 'lucide-react'
 import {
   type AlloyRecord,
   type CatalogSolutionRecord,
@@ -47,6 +57,9 @@ import {
   SpeciesCatalogTable,
   VesselsCatalogTable,
 } from '@/components/catalog/CatalogTables'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { ColumnPicker } from '@/components/ui/column-picker'
 import { SpeciesDetail } from '@/components/catalog/SpeciesDetail'
 import {
@@ -70,10 +83,10 @@ interface CatalogPageProps {
   onSectionChange: (section: CatalogSection) => void
   jumpTarget: CatalogJumpRequest | null
   active?: boolean
-  onSpawnToWorkbench: (item: ExternalDragItem) => void
+  onSpawnToWorkbench?: (item: ExternalDragItem) => void
   onSpawnAlloy?: (alloy: AlloyRecord) => void
   onSpawnSolution?: (solution: CatalogSolutionRecord) => void
-  onOpenInLewisBuilder: (species: SpeciesRecord) => void
+  onOpenInLewisBuilder?: (species: SpeciesRecord) => void
   onOpenElementInPeriodic?: (atomicNumber: number) => void
   onOpenInCohesion?: (solidId: string, mode?: 'cohesion' | 'dissolution') => void
   onSpawnReactionSetup?: (setup: ReactionSpawnSetup) => void
@@ -208,6 +221,14 @@ export const CatalogPage = memo(function CatalogPage({
     }
   })
 
+  const isCompactLayout = useIsMobile(1024)
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
+  const [lastSection, setLastSection] = useState<CatalogSection>(section)
+  if (section !== lastSection) {
+    setLastSection(section)
+    setMobileDetailOpen(false)
+  }
+
   const [appliedJumpNonce, setAppliedJumpNonce] = useState<number>(
     () => jumpTarget?.nonce ?? 0,
   )
@@ -220,6 +241,7 @@ export const CatalogPage = memo(function CatalogPage({
       [targetSec]: jumpTarget.id ?? prev[targetSec],
     }))
     setQuery('')
+    setMobileDetailOpen(true)
   }
 
   const sortKey = sortBySection[section].key
@@ -227,6 +249,10 @@ export const CatalogPage = memo(function CatalogPage({
   const selectedId = selectedBySection[section]
   const setSelectedId = (id: string | null) =>
     setSelectedBySection((prev) => ({ ...prev, [section]: id }))
+  const handleSelectRow = (id: string) => {
+    setSelectedId(id)
+    setMobileDetailOpen(true)
+  }
 
   const toggleSort = (key: string) => {
     setSortBySection((prev) => {
@@ -649,13 +675,133 @@ export const CatalogPage = memo(function CatalogPage({
               ? 'Rechercher un cristal, formule (NaCl, C, Cu…), maille CFC, CC…'
               : 'Rechercher une verrerie ou une capacité…'
 
+  const mobileCatalogTabs: Array<{
+    id: CatalogSection
+    label: string
+    icon: typeof Atom
+  }> = [
+    { id: 'species', label: 'Espèces', icon: Atom },
+    { id: 'solutions', label: 'Solutions', icon: Droplets },
+    { id: 'reactions', label: 'Réactions', icon: ArrowLeftRight },
+    { id: 'alloys', label: 'Alliages', icon: Box },
+    { id: 'vessels', label: 'Verrerie', icon: Beaker },
+    { id: 'crystals', label: 'Cristaux', icon: Gem },
+  ]
+
+  const hasDetailPanel = !(section === 'reactions' && reactionSubTab !== 'named')
+
+  const renderDetailContent = () => (
+    <>
+      {selectedSpecies && (
+        <SpeciesDetail
+          species={selectedSpecies}
+          catalog={catalog}
+          onJumpToElement={jumpToElement}
+          onJumpToSpecies={jumpToSpecies}
+          onJumpToSolution={jumpToSolution}
+          onSpawn={
+            onSpawnToWorkbench
+              ? () => onSpawnToWorkbench({ kind: 'molecule', species: selectedSpecies })
+              : undefined
+          }
+          onEditLewis={
+            onOpenInLewisBuilder
+              ? () => onOpenInLewisBuilder(selectedSpecies)
+              : undefined
+          }
+          onOpenInCohesion={onOpenInCohesion}
+          onSpawnReactionSetup={onSpawnReactionSetup}
+        />
+      )}
+
+      {selectedSolution && (
+        <SolutionDetail
+          solution={selectedSolution}
+          onJumpToSpecies={jumpToSpecies}
+          onSpawn={
+            onSpawnSolution ? () => onSpawnSolution(selectedSolution) : undefined
+          }
+        />
+      )}
+
+      {selectedReaction && (
+        <ReactionDetail
+          reaction={selectedReaction}
+          onJumpToSpecies={jumpToSpecies}
+          onSpawnReactionSetup={onSpawnReactionSetup}
+        />
+      )}
+
+      {selectedVessel && (
+        <VesselDetail
+          vessel={selectedVessel}
+          onSpawn={
+            onSpawnToWorkbench
+              ? () => onSpawnToWorkbench({ kind: 'vessel', vessel: selectedVessel })
+              : undefined
+          }
+        />
+      )}
+
+      {selectedAlloy && (
+        <AlloyDetail
+          alloy={selectedAlloy}
+          elementsBySymbol={elementsBySymbol}
+          onJumpToElement={jumpToElement}
+          onSpawn={onSpawnAlloy ? () => onSpawnAlloy(selectedAlloy) : undefined}
+        />
+      )}
+
+      {selectedCrystal && (
+        <CrystalDetail
+          crystal={selectedCrystal}
+          mount3D={active && section === 'crystals' && !inspectedCrystalId}
+          onInspect={() => {
+            setMobileDetailOpen(false)
+            setInspectedCrystalId(selectedCrystal.id)
+          }}
+        />
+      )}
+    </>
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      {/* Mobile 6-section horizontal switcher */}
+      <div
+        role="tablist"
+        aria-label="Sections du catalogue"
+        className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-panel px-2 py-1 select-none md:hidden"
+      >
+        {mobileCatalogTabs.map((tab) => {
+          const Icon = tab.icon
+          const isCurrent = section === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isCurrent}
+              onClick={() => onSectionChange(tab.id)}
+              className={cn(
+                'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-[10.5px] font-medium',
+                isCurrent
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Icon className="h-3 w-3 shrink-0" strokeWidth={1.6} />
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
       {/* Prominent pill search bar */}
-      <div className="flex shrink-0 items-center justify-center border-b border-border bg-panel px-4 py-2.5">
+      <div className="flex shrink-0 items-center justify-center border-b border-border bg-panel px-2.5 py-1.5 md:px-4 md:py-2.5">
         <div className="relative flex w-full max-w-2xl items-center">
           <Search
-            className="pointer-events-none absolute left-4 h-4 w-4 text-muted-foreground"
+            className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground md:left-4 md:h-4 md:w-4"
             strokeWidth={1.6}
           />
           <input
@@ -665,19 +811,19 @@ export const CatalogPage = memo(function CatalogPage({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-12 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:border-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 w-full rounded-full border border-border bg-card pl-8 pr-8 text-[12px] text-foreground placeholder:text-muted-foreground focus-visible:border-zinc-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:h-10 md:pl-10 md:pr-12 md:text-[13px]"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label="Effacer la recherche"
-              className="absolute right-3 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground md:right-3"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <kbd className="pointer-events-none absolute right-4 text-[11px] text-muted-foreground/60">
+            <kbd className="pointer-events-none absolute right-4 hidden text-[11px] text-muted-foreground/60 md:inline">
               ⌘K
             </kbd>
           )}
@@ -752,7 +898,7 @@ export const CatalogPage = memo(function CatalogPage({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                onSelect={setSelectedId}
+                onSelect={handleSelectRow}
                 onLoadMore={() => setVisibleSpeciesCount((c) => c + 150)}
                 scrollRootRef={listScrollRef}
                 visibleColumns={speciesColState.visibleIds}
@@ -766,7 +912,7 @@ export const CatalogPage = memo(function CatalogPage({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                onSelect={setSelectedId}
+                onSelect={handleSelectRow}
                 onSpawnSolution={onSpawnSolution}
               />
             )}
@@ -778,7 +924,7 @@ export const CatalogPage = memo(function CatalogPage({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                onSelect={setSelectedId}
+                onSelect={handleSelectRow}
                 onSpawnReactionSetup={onSpawnReactionSetup}
               />
             )}
@@ -804,7 +950,7 @@ export const CatalogPage = memo(function CatalogPage({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                onSelect={setSelectedId}
+                onSelect={handleSelectRow}
               />
             )}
 
@@ -815,7 +961,7 @@ export const CatalogPage = memo(function CatalogPage({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                onSelect={setSelectedId}
+                onSelect={handleSelectRow}
                 onSpawnAlloy={onSpawnAlloy}
                 visibleColumns={alloyColState.visibleIds}
               />
@@ -828,9 +974,10 @@ export const CatalogPage = memo(function CatalogPage({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                onSelect={setSelectedId}
+                onSelect={handleSelectRow}
                 onInspectCrystal={(id) => {
                   setSelectedId(id)
+                  setMobileDetailOpen(false)
                   setInspectedCrystalId(id)
                 }}
                 visibleColumns={crystalColState.visibleIds}
@@ -848,70 +995,48 @@ export const CatalogPage = memo(function CatalogPage({
           </div>
         </div>
 
-        {!(section === 'reactions' && reactionSubTab !== 'named') && (
-          <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-border bg-panel p-4 lg:block xl:w-96">
-            {selectedSpecies && (
-              <SpeciesDetail
-                species={selectedSpecies}
-                catalog={catalog}
-                onJumpToElement={jumpToElement}
-                onJumpToSpecies={jumpToSpecies}
-                onJumpToSolution={jumpToSolution}
-                onSpawn={() =>
-                  onSpawnToWorkbench({ kind: 'molecule', species: selectedSpecies })
-                }
-                onEditLewis={() => onOpenInLewisBuilder(selectedSpecies)}
-                onOpenInCohesion={onOpenInCohesion}
-                onSpawnReactionSetup={onSpawnReactionSetup}
-              />
-            )}
-
-            {selectedSolution && (
-              <SolutionDetail
-                solution={selectedSolution}
-                onJumpToSpecies={jumpToSpecies}
-                onSpawn={
-                  onSpawnSolution ? () => onSpawnSolution(selectedSolution) : undefined
-                }
-              />
-            )}
-
-            {selectedReaction && (
-              <ReactionDetail
-                reaction={selectedReaction}
-                onJumpToSpecies={jumpToSpecies}
-                onSpawnReactionSetup={onSpawnReactionSetup}
-              />
-            )}
-
-            {selectedVessel && (
-              <VesselDetail
-                vessel={selectedVessel}
-                onSpawn={() =>
-                  onSpawnToWorkbench({ kind: 'vessel', vessel: selectedVessel })
-                }
-              />
-            )}
-
-            {selectedAlloy && (
-              <AlloyDetail
-                alloy={selectedAlloy}
-                elementsBySymbol={elementsBySymbol}
-                onJumpToElement={jumpToElement}
-                onSpawn={onSpawnAlloy ? () => onSpawnAlloy(selectedAlloy) : undefined}
-              />
-            )}
-
-            {selectedCrystal && (
-              <CrystalDetail
-                crystal={selectedCrystal}
-                mount3D={active && section === 'crystals' && !inspectedCrystalId}
-                onInspect={() => setInspectedCrystalId(selectedCrystal.id)}
-              />
-            )}
+        {!isCompactLayout && hasDetailPanel && (
+          <aside className="w-80 shrink-0 overflow-y-auto border-l border-border bg-panel p-4 xl:w-96">
+            {renderDetailContent()}
           </aside>
         )}
       </div>
+
+      {/* Mobile / tablet full-screen detail sheet */}
+      {isCompactLayout && mobileDetailOpen && hasDetailPanel && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Détails de l’élément sélectionné"
+          className="fixed inset-0 z-40 flex flex-col bg-panel"
+        >
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setMobileDetailOpen(false)}
+              className="gap-1.5 px-2 text-xs text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.7} />
+              <span>Retour</span>
+            </Button>
+            <span className="truncate text-[11px] text-muted-foreground">
+              Fiche détaillée
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setMobileDetailOpen(false)}
+              aria-label="Fermer la fiche"
+            >
+              <X className="h-4 w-4" strokeWidth={1.6} />
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-safe">
+            {renderDetailContent()}
+          </div>
+        </div>
+      )}
     </div>
   )
 })

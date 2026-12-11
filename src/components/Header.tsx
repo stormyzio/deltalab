@@ -9,6 +9,7 @@ import {
   Droplets,
   EyeOff,
   FlaskConical,
+  Focus,
   Gem,
   Grid3x3,
   Keyboard,
@@ -41,6 +42,21 @@ export type AppView =
   | 'vessels'
   | 'alloys'
   | 'crystals'
+  | 'lens'
+
+const MOBILE_VIEW_TITLES: Partial<Record<AppView, string>> = {
+  periodic: 'Tableau périodique',
+  equations: 'Équations',
+  cohesion: 'Cohésion & Dissolution',
+  radioactivity: 'Radioactivité',
+  species: 'Espèces',
+  solutions: 'Solutions',
+  reactions: 'Réactions',
+  vessels: 'Verrerie',
+  alloys: 'Alliages',
+  crystals: 'Cristaux',
+  lens: 'Lentille mince',
+}
 
 interface HeaderProps {
   activeView: AppView
@@ -48,6 +64,7 @@ interface HeaderProps {
   summary: CatalogSummary | null
   mobilePanelOpen: boolean
   onToggleMobilePanel: () => void
+  isMobile?: boolean
 }
 
 export function Header({
@@ -56,25 +73,34 @@ export function Header({
   summary,
   mobilePanelOpen,
   onToggleMobilePanel,
+  isMobile = false,
 }: HeaderProps) {
+  const mobileTitle = MOBILE_VIEW_TITLES[activeView]
+
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-panel px-3 select-none">
+    <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-panel px-3 select-none md:h-11">
       {/* Brand mark + primary view switcher */}
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2 md:gap-2.5">
         <button
           type="button"
-          onClick={() => onViewChange('workbench')}
-          className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md py-0.5 text-left transition-opacity hover:opacity-90"
+          onClick={() => onViewChange(isMobile ? 'periodic' : 'workbench')}
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md py-0.5 text-left transition-opacity hover:opacity-90 md:gap-2"
         >
-          <DeltaLabLogo className="h-[26px] w-[26px]" />
-          <span className="text-[13px] font-semibold tracking-tight text-foreground">
+          <DeltaLabLogo className="h-[22px] w-[22px] md:h-[26px] md:w-[26px]" />
+          <span className="text-[12.5px] font-semibold tracking-tight text-foreground md:text-[13px]">
             DeltaLab
           </span>
         </button>
 
-        <Separator orientation="vertical" className="h-4" />
+        {mobileTitle && (
+          <span className="truncate border-l border-border pl-2 text-[11px] font-medium text-muted-foreground md:hidden">
+            {mobileTitle}
+          </span>
+        )}
 
-        <nav aria-label="Navigation principale" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+        <Separator orientation="vertical" className="hidden h-4 md:block" />
+
+        <nav aria-label="Navigation principale" className="hidden min-w-0 items-center gap-0.5 overflow-x-auto md:flex">
           <button
             type="button"
             onClick={() => onViewChange('workbench')}
@@ -274,6 +300,23 @@ export function Header({
             <Gem className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
             <span>Cristaux</span>
           </button>
+
+          <Separator orientation="vertical" className="mx-1.5 h-4 shrink-0" />
+
+          <button
+            type="button"
+            onClick={() => onViewChange('lens')}
+            aria-current={activeView === 'lens' ? 'page' : undefined}
+            className={cn(
+              'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium',
+              activeView === 'lens'
+                ? 'bg-accent text-foreground'
+                : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+            )}
+          >
+            <Focus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+            <span>Lentille</span>
+          </button>
         </nav>
       </div>
 
@@ -383,7 +426,7 @@ export function Header({
           </PopoverContent>
         </Popover>
 
-        {/* Keyboard shortcuts popover (always visible on every tab) */}
+        {/* Keyboard shortcuts popover (desktop / tablet) */}
         <Popover>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -392,6 +435,7 @@ export function Header({
                   variant="ghost"
                   size="icon"
                   aria-label="Raccourcis clavier"
+                  className="hidden md:inline-flex"
                 >
                   <Keyboard className="h-3.5 w-3.5" strokeWidth={1.6} />
                 </Button>
@@ -515,7 +559,10 @@ export function Header({
           onClick={onToggleMobilePanel}
           tabIndex={activeView === 'workbench' ? 0 : -1}
           aria-hidden={activeView !== 'workbench'}
-          className={cn('lg:hidden', activeView !== 'workbench' && 'invisible pointer-events-none')}
+          className={cn(
+            'hidden md:inline-flex lg:hidden',
+            activeView !== 'workbench' && 'invisible pointer-events-none',
+          )}
           aria-label="Ouvrir l’inspecteur"
         >
           <PanelRight className="h-3.5 w-3.5" strokeWidth={1.6} />

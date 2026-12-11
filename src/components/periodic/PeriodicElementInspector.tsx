@@ -22,7 +22,7 @@ export function PeriodicElementInspector({
   element: ElementRecord
   catalog: FullCatalogResponse
   temperatureC: number
-  onSpawn: () => void
+  onSpawn?: () => void
   onSpawnSolid?: () => void
   onJumpToSpecies: (id: string) => void
   onOpenInRadioactivity?: (atomicNumber: number, isotopeId?: string) => void
@@ -76,10 +76,12 @@ export function PeriodicElementInspector({
           </div>
         </div>
 
-        <Button size="sm" variant="secondary" className="shrink-0" onClick={onSpawn}>
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
-          <span>Paillasse</span>
-        </Button>
+        {onSpawn && (
+          <Button size="sm" variant="secondary" className="shrink-0" onClick={onSpawn}>
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <span>Paillasse</span>
+          </Button>
+        )}
       </div>
 
       <ElementDetailsBody

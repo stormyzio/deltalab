@@ -65,7 +65,7 @@ export function SortTh({
   return (
     <th
       className={cn(
-        'whitespace-nowrap px-3 py-2 font-medium',
+        'whitespace-nowrap px-2 py-1.5 font-medium md:px-3 md:py-2',
         align === 'right' && 'text-right',
         className,
       )}
